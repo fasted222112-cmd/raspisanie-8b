@@ -10,7 +10,7 @@ Open `Raspisanie8B.Windows/Raspisanie8B.Windows.csproj` in Visual Studio 2022 wi
 dotnet publish .\Raspisanie8B.Windows\Raspisanie8B.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o .\publish
 ```
 
-The GitHub Actions workflow builds a self-contained Windows x64 package automatically.
+The GitHub Actions workflow builds a self-contained Windows x64 package automatically. On each relevant push to `main`, it publishes two artifacts: the setup installer (`Raspisanie8B-Setup-x64.exe`) and a portable ZIP. The installer creates Start Menu and optional desktop shortcuts.
 
 ## Features
 
