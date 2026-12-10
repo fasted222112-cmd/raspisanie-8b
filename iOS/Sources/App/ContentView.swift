@@ -126,7 +126,7 @@ struct ContentView: View {
                             Text("\(i + 1)").font(.caption.monospacedDigit().weight(.bold)).foregroundStyle(accent).frame(width: 22)
                             Text(day.subjects[i]).font(.subheadline)
                             Spacer()
-                            Text(ScheduleStore.starts[i]).font(.caption.monospacedDigit()).foregroundStyle(.white.opacity(0.45))
+                            Text("\(day.starts.indices.contains(i) ? day.starts[i] : "—") — \(day.ends.indices.contains(i) ? day.ends[i] : "—")").font(.caption.monospacedDigit()).foregroundStyle(.white.opacity(0.45))
                         }
                     }
                 }
