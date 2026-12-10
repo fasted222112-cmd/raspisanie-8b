@@ -469,6 +469,7 @@ public class AdminActivity extends Activity {
                     JSONObject d = rows.optJSONObject(i);
                     if (d == null) continue;
                     out.append(d.optString("device_name", "Android"))
+                       .append(" · ученик: ").append(d.optString("profile_name", "имя не указано"))
                        .append(" · ").append(d.optString("model", "—"))
                        .append(" · ").append(d.optString("app_version", "—"))
                        .append(" · ").append(d.optBoolean("is_banned") ? "Заблокировано" : "Активно")
