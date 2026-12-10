@@ -1,4 +1,4 @@
-<Application x:Class="Raspisanie8B.Windows.App" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<Application x:Class="Raspisanie8B.Windows.App" StartupUri="MainWindow.xaml" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Application.Resources>
     <SolidColorBrush x:Key="TextBrush" Color="#FFF3F6FC"/>
     <SolidColorBrush x:Key="MutedBrush" Color="#FF9AA8BD"/>
