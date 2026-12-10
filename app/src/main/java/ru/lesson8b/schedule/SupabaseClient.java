@@ -115,6 +115,12 @@ public final class SupabaseClient {
                         .put("p_avatar_data", avatarData == null ? JSONObject.NULL : avatarData)), callback);
     }
 
+    public static void chatUpdateProfile(String deviceId, String name, String nameColor, Callback<JSONObject> callback) {
+        run(() -> request("/rest/v1/rpc/chat_update_profile", "POST", null,
+                new JSONObject().put("p_device_id", deviceId).put("p_name", name)
+                        .put("p_name_color", nameColor)), callback);
+    }
+
     public static void chatSendMessage(String deviceId, String message, Callback<JSONObject> callback) {
         run(() -> request("/rest/v1/rpc/chat_send_message", "POST", null,
                 new JSONObject().put("p_device_id", deviceId).put("p_message", message)), callback);
