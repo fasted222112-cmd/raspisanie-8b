@@ -11,4 +11,4 @@ GitHub Actions → Build Android APK → Artifacts.
 ## Сборка iOS
 GitHub Actions → Build iOS app → Artifacts. CI собирает приложение для iOS Simulator без подписи. Для установки на реальный iPhone потребуется подпись через Xcode и Apple Developer / TestFlight.
 
-Создатель: Хабибуллин Кирилл.
+Made by k4v / zenith / pento
