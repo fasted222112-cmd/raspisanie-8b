@@ -89,6 +89,10 @@ begin
     where device_id=p_device_id
     returning * into d;
   if not found then raise exception 'Устройство не найдено'; end if;
+  -- Update historical message badges too, so a newly assigned role appears immediately.
+  update public.chat_messages
+     set chat_role=d.chat_role, is_chat_admin=d.is_chat_admin
+   where device_id=p_device_id;
   insert into public.admin_audit_log(action,device_id,details)
     values('CHAT_ROLE_SET',p_device_id,
       coalesce(d.profile_name,d.device_name)||' -> '||upper(p_role));
