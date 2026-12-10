@@ -1782,14 +1782,14 @@ public class MainActivity extends Activity {
                 if (isFinishing() || page != 4 || chatMessages == null) return;
                 if (initial) {
                     chatMessages.removeAllViews();
-                    chatOldestId = rows.length() > 0 ? rows.optJSONObject(0).optLong("id", 0L) : 0L;
+                    chatOldestId = rows.length() > 0 ? rows.optJSONObject(rows.length() - 1).optLong("id", 0L) : 0L;
                     chatHasMore = rows.length() >= 50;
                 } else if (rows.length() > 0 && chatMessages.getChildCount() == 1
                         && chatMessages.getChildAt(0) instanceof TextView
                         && ((TextView) chatMessages.getChildAt(0)).getText().toString().startsWith("Пока сообщений нет")) {
                     chatMessages.removeViewAt(0);
                 }
-                for (int i = 0; i < rows.length(); i++) {
+                for (int i = rows.length() - 1; i >= 0; i--) {
                     org.json.JSONObject item = rows.optJSONObject(i);
                     if (item == null) continue;
                     long id = item.optLong("id", 0L);
@@ -1862,6 +1862,9 @@ public class MainActivity extends Activity {
                 image.setImageBitmap(bitmap);
                 image.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 GradientDrawable circle = oval(Color.WHITE);
+                String frame = item.optString("profile_frame", "none");
+                int frameColor = "gold".equals(frame) ? Color.rgb(232,180,93) : "silver".equals(frame) ? Color.LTGRAY : "neon".equals(frame) ? accent : Color.WHITE;
+                circle.setStroke(dp(frame.equals("none") ? 1 : 3), frameColor);
                 image.setBackground(circle);
                 image.setClipToOutline(true);
                 messageRow.addView(image, lp(34, 34));
@@ -1869,7 +1872,11 @@ public class MainActivity extends Activity {
         } else {
             TextView avatarFallback = label(item.optString("profile_name", "У").substring(0, 1).toUpperCase(Locale.ROOT), 14, accent, true);
             avatarFallback.setGravity(Gravity.CENTER);
-            avatarFallback.setBackground(oval(alpha(accent, 38)));
+            GradientDrawable fallbackBg = oval(alpha(accent, 38));
+            String frame = item.optString("profile_frame", "none");
+            int frameColor = "gold".equals(frame) ? Color.rgb(232,180,93) : "silver".equals(frame) ? Color.LTGRAY : "neon".equals(frame) ? accent : alpha(accent, 38);
+            fallbackBg.setStroke(dp(frame.equals("none") ? 1 : 3), frameColor);
+            avatarFallback.setBackground(fallbackBg);
             messageRow.addView(avatarFallback, lp(34, 34));
         }
         LinearLayout bubble = column();
@@ -1900,6 +1907,11 @@ public class MainActivity extends Activity {
             senderLine.addView(badge, badgeParams);
         }
         bubble.addView(senderLine);
+        String profileStatus = item.optString("profile_status", "");
+        if (!profileStatus.isEmpty()) {
+            TextView status = label(profileStatus, 9, muted, false);
+            LinearLayout.LayoutParams statusParams = lp(-1, -2); statusParams.topMargin = dp(2); bubble.addView(status, statusParams);
+        }
         TextView body = label(item.optString("message", ""), 14, white, false);
         body.setMaxWidth(getResources().getDisplayMetrics().widthPixels - dp(115));
         body.setSingleLine(false);
@@ -1957,7 +1969,7 @@ public class MainActivity extends Activity {
     private void showChatMessageActions(org.json.JSONObject item) {
         long id = item.optLong("id", 0L);
         boolean mine = currentDeviceId().equals(item.optString("device_id", ""));
-        boolean deleted = item.optString("deleted_at", "").length() > 0;
+        boolean deleted = item.opt("deleted_at") != null && item.opt("deleted_at") != org.json.JSONObject.NULL;
         java.util.ArrayList<String> actions = new java.util.ArrayList<>();
         actions.add("Ответить"); actions.add("Поставить реакцию");
         if (mine && !deleted) { actions.add("Изменить сообщение"); actions.add("Удалить сообщение"); }
