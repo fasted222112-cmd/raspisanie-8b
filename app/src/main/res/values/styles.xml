@@ -6,7 +6,7 @@
         <item name="android:colorAccent">#B8CBE5</item>
         <item name="android:windowBackground">#0D121B</item>
         <item name="android:navigationBarColor">#090F19</item>
-        <item name="android:statusBarColor">#070D0C</item>
+        <item name="android:statusBarColor">#0A0E15</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowActivityTransitions">true</item>
         <item name="android:windowEnterAnimation">@android:anim/fade_in</item>
