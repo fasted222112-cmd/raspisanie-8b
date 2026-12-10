@@ -47,6 +47,7 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private final Handler handler = new Handler();
     private BroadcastReceiver updateReceiver;
+    private boolean notificationFetchInProgress;
     private long updateDownloadId = -1L;
     private FrameLayout root, navWrap;
     private LinearLayout content, nav;
@@ -1273,10 +1274,12 @@ public class MainActivity extends Activity {
     private void checkForBroadcastNotifications() {
         SharedPreferences np=getSharedPreferences("notifications",MODE_PRIVATE);
         String deviceId=getSharedPreferences("device_identity",MODE_PRIVATE).getString("device_id","");
-        if(deviceId==null||deviceId.isEmpty())return;
+        if(deviceId==null||deviceId.isEmpty()||notificationFetchInProgress)return;
         long cursor=np.getLong("last_id",0L);
+        notificationFetchInProgress=true;
         SupabaseClient.fetchDeviceNotifications(deviceId,cursor,new SupabaseClient.Callback<org.json.JSONArray>(){
             @Override public void onSuccess(org.json.JSONArray rows) {
+                notificationFetchInProgress=false;
                 if(isFinishing()||rows==null||rows.length()==0)return;
                 if(android.os.Build.VERSION.SDK_INT>=33
                         &&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -1309,6 +1312,7 @@ public class MainActivity extends Activity {
                 if(newest>cursor)np.edit().putLong("last_id",newest).apply();
             }
             @Override public void onError(String error) {
+                notificationFetchInProgress=false;
                 android.util.Log.w("Announcements","Не удалось получить уведомления: "+error);
             }
         });
