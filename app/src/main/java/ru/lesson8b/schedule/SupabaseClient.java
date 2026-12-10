@@ -92,6 +92,23 @@ public final class SupabaseClient {
         });
     }
 
+    public static void sendAdminNotification(String pin, String title, String message,
+                                              Callback<JSONObject> callback) {
+        run(() -> request("/rest/v1/rpc/admin_send_notification", "POST", null,
+                new JSONObject().put("p_pin", pin).put("p_title", title).put("p_message", message)), callback);
+    }
+
+    public static void fetchDeviceNotifications(String deviceId, long afterId, Callback<JSONArray> callback) {
+        run(() -> request("/rest/v1/rpc/device_fetch_notifications", "POST", null,
+                new JSONObject().put("p_device_id", deviceId).put("p_after_id", afterId)),
+                new Callback<JSONObject>() {
+            @Override public void onSuccess(JSONObject value) {
+                callback.onSuccess(value.optJSONArray("data") == null ? new JSONArray() : value.optJSONArray("data"));
+            }
+            @Override public void onError(String message) { callback.onError(message); }
+        });
+    }
+
     public static void registerDevice(String id, String name, String manufacturer,
                                       String model, String version, Callback<JSONObject> callback) {
         run(() -> request("/rest/v1/rpc/device_ping", "POST", null,
