@@ -1688,13 +1688,13 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams bodyP=lp(-1,-2);bodyP.topMargin=dp(6);bubble.addView(body,bodyP);
         String time=item.optString("created_at","");if(time.length()>=16)time=time.substring(11,16);
         if(!item.isNull("edited_at")&&!item.optString("edited_at","").isEmpty())time+=" · изменено";
-        TextView ts=label(time,9,muted,false);ts.setGravity(Gravity.RIGHT);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(5);bubble.addView(ts,tp);
+        TextView ts=label(time,9,muted,false);ts.setGravity(Gravity.RIGHT);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(3);bubble.addView(ts,tp);
 
         org.json.JSONArray reactions=item.optJSONArray("reactions");LinearLayout rr=row();
         String[] emojis={"👍","❤️","😂","🔥","👏","😮"};
         for(String emoji:emojis){int count=0;boolean mine=false;if(reactions!=null)for(int i=0;i<reactions.length();i++){org.json.JSONObject r=reactions.optJSONObject(i);if(r!=null&&emoji.equals(r.optString("reaction"))){count=r.optInt("count",0);mine=r.optBoolean("mine",false);break;}}
             final long mid=item.optLong("id",0L);TextView react=label(emoji+(count>0?" "+count:""),10,mine?accent:muted,mine);react.setPadding(dp(6),dp(5),dp(6),dp(5));react.setBackground(glassDrawable(10,mine?alpha(accent,45):alpha(white,12)));LinearLayout.LayoutParams rp=lp(-2,-2);rp.rightMargin=dp(4);rr.addView(react,rp);react.setOnClickListener(v->toggleChatReaction(mid,emoji));}
-        LinearLayout.LayoutParams rlp=lp(-1,-2);rlp.topMargin=dp(7);bubble.addView(rr,rlp);
+        LinearLayout.LayoutParams rlp=lp(-1,-2);rlp.topMargin=dp(3);bubble.addView(rr,rlp);
 
         LinearLayout actions=row();
         addChatAction(actions,"Ответить",()->{replyToMessageId=item.optLong("id",0L);showChat(false);if(chatComposer!=null)chatComposer.requestFocus();});
@@ -1703,8 +1703,8 @@ public class MainActivity extends Activity {
         boolean deleted=!item.isNull("deleted_at")&&!item.optString("deleted_at","").isEmpty();
         if(mine&&!deleted){addChatAction(actions,"Изменить",()->editChatMessage(item));addChatAction(actions,"Удалить",()->deleteChatMessage(item.optLong("id",0L)));}
         addChatAction(actions,item.optBoolean("is_pinned",false)?"Открепить":"Закрепить",()->pinChatMessage(item.optLong("id",0L),item.optBoolean("is_pinned",false)));
-        LinearLayout.LayoutParams ap=lp(-1,-2);ap.topMargin=dp(7);bubble.addView(actions,ap);
-        messageRow.addView(bubble,bp);LinearLayout.LayoutParams rowP=lp(-1,-2);rowP.topMargin=dp(8);chatMessages.addView(messageRow,rowP);
+        LinearLayout.LayoutParams ap=lp(-1,-2);ap.topMargin=dp(3);bubble.addView(actions,ap);
+        messageRow.addView(bubble,bp);LinearLayout.LayoutParams rowP=lp(-1,-2);rowP.topMargin=dp(6);chatMessages.addView(messageRow,rowP);
     }
 
     private void addChatAction(LinearLayout parent,String title,Runnable action){
