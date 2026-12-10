@@ -1506,6 +1506,11 @@ public class MainActivity extends Activity {
                 chatFetchInProgress = false;
                 if (isFinishing() || page != 4 || chatMessages == null) return;
                 if (initial) chatMessages.removeAllViews();
+                else if (rows.length() > 0 && chatMessages.getChildCount() == 1
+                        && chatMessages.getChildAt(0) instanceof TextView
+                        && ((TextView) chatMessages.getChildAt(0)).getText().toString().startsWith("Пока сообщений нет")) {
+                    chatMessages.removeViewAt(0);
+                }
                 for (int i = 0; i < rows.length(); i++) {
                     org.json.JSONObject item = rows.optJSONObject(i);
                     if (item == null) continue;
