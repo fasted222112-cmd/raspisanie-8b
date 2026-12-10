@@ -94,10 +94,17 @@ declare msg_count integer; reaction_count integer; styled boolean; begin if not 
 create or replace function public.admin_device_analytics(p_pin text) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
 begin if not public.admin_pin_valid(p_pin) then raise exception 'Неверный PIN'; end if; return jsonb_build_object('total',(select count(*) from public.app_devices),'active_24h',(select count(*) from public.app_devices where last_seen>=now()-interval '24 hours'),'active_7d',(select count(*) from public.app_devices where last_seen>=now()-interval '7 days'),'inactive_30d',(select count(*) from public.app_devices where last_seen<now()-interval '30 days'),'ios',(select count(*) from public.app_devices where manufacturer='Web' and(device_name ilike '%iphone%' or model ilike '%iphone%' or model ilike '%ipad%')),'android',(select count(*) from public.app_devices where manufacturer<>'Web'),'models',(select coalesce(jsonb_agg(jsonb_build_object('model',model,'devices',cnt) order by cnt desc),'[]'::jsonb) from(select coalesce(nullif(model,''),'Неизвестно') model,count(*) cnt from public.app_devices group by 1 order by 2 desc limit 12) q)); end $$;
 create or replace function public.admin_update_lesson_status(p_pin text,p_lesson_id uuid,p_is_cancelled boolean,p_replacement_subject text default null,p_note text default null) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
-declare l public.schedule_lessons; begin if not public.admin_pin_valid(p_pin) then raise exception 'Неверный PIN'; end if;
+declare l public.schedule_lessons; day_label text; notice text; begin
+ if not public.admin_pin_valid(p_pin) then raise exception 'Неверный PIN'; end if;
  update public.schedule_lessons set is_cancelled=coalesce(p_is_cancelled,false),replacement_subject=nullif(btrim(coalesce(p_replacement_subject,'')),''),schedule_note=left(btrim(coalesce(p_note,'')),160),updated_at=now() where id=p_lesson_id returning * into l;
- if not found then raise exception 'Урок не найден'; end if; insert into public.admin_audit_log(action,details) values('SCHEDULE_CHANGE',case when l.is_cancelled then 'Отмена урока: ' else 'Изменение урока: ' end||l.subject);
- return jsonb_build_object('id',l.id,'is_cancelled',l.is_cancelled,'replacement_subject',l.replacement_subject,'schedule_note',l.schedule_note); end $$;
+ if not found then raise exception 'Урок не найден'; end if;
+ day_label:=case l.weekday when 1 then 'Понедельник' when 2 then 'Вторник' when 3 then 'Среда' when 4 then 'Четверг' when 5 then 'Пятница' when 6 then 'Суббота' else 'Воскресенье' end;
+ notice:=day_label||', урок '||l.lesson_number||': '||case when l.is_cancelled then 'отменён' when l.replacement_subject is not null then 'замена — '||l.replacement_subject else 'изменено расписание — '||l.subject end;
+ if l.schedule_note is not null and l.schedule_note<>'' then notice:=notice||'. '||l.schedule_note; end if;
+ insert into public.app_notifications(title,message,category) values('Изменение расписания',notice,'schedule');
+ insert into public.admin_audit_log(action,details) values('SCHEDULE_CHANGE',notice);
+ return jsonb_build_object('id',l.id,'is_cancelled',l.is_cancelled,'replacement_subject',l.replacement_subject,'schedule_note',l.schedule_note);
+end $$;
 
 create or replace function public.admin_send_notification_v2(p_pin text,p_title text,p_message text,p_category text default 'announcement') returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
 declare n public.app_notifications; recipients integer; begin if not public.admin_pin_valid(p_pin) then raise exception 'Неверный PIN'; end if; if p_category not in('announcement','schedule','system') then raise exception 'Неизвестная категория'; end if;
