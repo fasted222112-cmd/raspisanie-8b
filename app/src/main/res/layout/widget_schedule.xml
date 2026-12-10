@@ -11,7 +11,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="ПОНЕДЕЛЬНИК"
-        android:textColor="#8BFF4B"
+        android:textColor="#B2CFFF"
         android:textSize="10sp"
         android:textStyle="bold"
         android:letterSpacing="0.12" />
