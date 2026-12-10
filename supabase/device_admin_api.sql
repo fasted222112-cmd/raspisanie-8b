@@ -78,7 +78,7 @@ $$;
 create or replace function public.admin_set_chat_role(
   p_pin text, p_device_id uuid, p_role text
 ) returns jsonb language plpgsql security definer set search_path = ''
-as $
+as $$
 declare d public.app_devices;
 begin
   if not public.admin_pin_valid(p_pin) then raise exception 'Неверный PIN'; end if;
@@ -99,7 +99,7 @@ begin
   return jsonb_build_object('device_id',d.device_id,'chat_role',d.chat_role,
     'is_chat_admin',d.is_chat_admin);
 end;
-$;
+$$;
 
 revoke all on function public.admin_set_chat_role(text,uuid,text) from public;
 grant execute on function public.admin_set_chat_role(text,uuid,text) to anon, authenticated;
