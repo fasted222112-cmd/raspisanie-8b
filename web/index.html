@@ -16,7 +16,7 @@
 <button class="tab selected" data-tab="today"><b>☀</b>Сегодня</button><button class="tab" data-tab="week"><b>▦</b>Неделя</button><button class="tab" data-tab="chat"><b>◌</b>Чат</button><button class="tab" data-tab="settings"><b>⚙</b>Настройки</button>
 </div></nav></div>
 <script>
-const URL_BASE="https://ggmwrekogdyxryfmugkw.supabase.co", KEY="sb_publishable_n-MWAIWgJVPJwdlVANlQgQ_cyG9F7lG";
+const URL_BASE="https://ggmwrekogdyxryfmugkw.supabase.co", KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdnbXdyZWtvZ2R5eHJ5Zm11Z2t3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4ODc4ODksImV4cCI6MjExMjQ2Mzg4OX0.nHzEDOtH4kRyW0VOrz_Co8hqSdGfEsoW_ND3mczXS5w";
 const $=s=>document.querySelector(s), main=$("#main"), palette=["#59e6b2","#7b8cff","#ff75b5","#ff8872","#ffc15e","#8ee0c1","#39c58a","#38c7c7","#6675ed","#aec6e5"];
 let tab="today",days=[],messages=[],profile=JSON.parse(localStorage.getItem("sp_profile")||"null"),device=localStorage.getItem("sp_device")||crypto.randomUUID(),lastId=0;
 localStorage.setItem("sp_device",device);
