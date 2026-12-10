@@ -1,7 +1,14 @@
 # Расписание 8Б
 
-Android-приложение с расписанием уроков и системным виджетом в стиле Liquid Glass.
+Нативное приложение с расписанием уроков и виджетом.
 
-## Сборка
+- **Android:** приложение и виджет главного экрана.
+- **iOS:** SwiftUI-приложение и WidgetKit-виджет с эффектом Liquid Glass.
 
-Проект собирается через GitHub Actions. После успешной сборки APK будет доступен в разделе Actions → Artifacts.
+## Сборка Android
+GitHub Actions → Build Android APK → Artifacts.
+
+## Сборка iOS
+GitHub Actions → Build iOS app → Artifacts. CI собирает приложение для iOS Simulator без подписи. Для установки на реальный iPhone потребуется подпись через Xcode и Apple Developer / TestFlight.
+
+Создатель: Хабибуллин Кирилл.
