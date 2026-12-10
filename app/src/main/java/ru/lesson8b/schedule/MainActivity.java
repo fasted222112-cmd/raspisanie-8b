@@ -54,6 +54,7 @@ public class MainActivity extends Activity {
     private long lastDevicePingElapsed = 0L;
     private BroadcastReceiver updateReceiver;
     private boolean notificationFetchInProgress;
+    private boolean chatNotificationFetchInProgress;
     private long updateDownloadId = -1L;
     private FrameLayout root, navWrap;
     private LinearLayout content, nav;
@@ -76,6 +77,12 @@ public class MainActivity extends Activity {
         @Override public void run() {
             checkLessonReminder();
             if (!isFinishing()) handler.postDelayed(this, 60000L);
+        }
+    };
+    private final Runnable chatNotificationTicker = new Runnable() {
+        @Override public void run() {
+            checkForChatNotifications();
+            if (!isFinishing()) handler.postDelayed(this, 20000L);
         }
     };
     private final Runnable chatTicker = new Runnable() {
@@ -939,6 +946,8 @@ public class MainActivity extends Activity {
         addToggle(notificationGroup, "Объявления", "Получать общие рассылки", notificationPrefs.getBoolean("notify_announcement", true), v -> notificationPrefs.edit().putBoolean("notify_announcement", v).apply());
         divider(notificationGroup);
         addToggle(notificationGroup, "Изменения расписания", "Показывать уведомления о заменах", notificationPrefs.getBoolean("notify_schedule", true), v -> notificationPrefs.edit().putBoolean("notify_schedule", v).apply());
+        divider(notificationGroup);
+        addToggle(notificationGroup, "Сообщения чата", "Уведомлять о новых сообщениях", notificationPrefs.getBoolean("notify_chat", true), v -> notificationPrefs.edit().putBoolean("notify_chat", v).apply());
         divider(notificationGroup);
         addToggle(notificationGroup, "Напоминать за 5 минут", "Уведомлять перед началом урока", notificationPrefs.getBoolean("notify_reminders", false), v -> notificationPrefs.edit().putBoolean("notify_reminders", v).apply());
         put(list, notificationGroup, 10);
@@ -2101,6 +2110,34 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void checkForChatNotifications() {
+        if(chatNotificationFetchInProgress)return;
+        String id=currentDeviceId();if(id.isEmpty())return;
+        SharedPreferences np=getSharedPreferences("notifications",MODE_PRIVATE);
+        long cursor=np.getLong("chat_last_id",0L);
+        chatNotificationFetchInProgress=true;
+        SupabaseClient.chatFetchMessages(id,cursor,new SupabaseClient.Callback<org.json.JSONArray>(){
+            @Override public void onSuccess(org.json.JSONArray rows){
+                chatNotificationFetchInProgress=false;
+                if(rows==null||rows.length()==0)return;
+                long newest=cursor;
+                for(int i=rows.length()-1;i>=0;i--){
+                    org.json.JSONObject m=rows.optJSONObject(i);if(m==null)continue;
+                    long messageId=m.optLong("id",0L);if(messageId>newest)newest=messageId;
+                    if(cursor==0||messageId<=cursor||page==4||!np.getBoolean("notify_chat",true)||id.equals(m.optString("device_id","")))continue;
+                    if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)continue;
+                    android.app.NotificationManager nm=(android.app.NotificationManager)getSystemService(NOTIFICATION_SERVICE);if(nm==null)continue;
+                    if(android.os.Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new android.app.NotificationChannel("class_chat","Чат 8Б",android.app.NotificationManager.IMPORTANCE_DEFAULT));
+                    android.app.Notification.Builder builder=android.os.Build.VERSION.SDK_INT>=26?new android.app.Notification.Builder(MainActivity.this,"class_chat"):new android.app.Notification.Builder(MainActivity.this);
+                    String body=m.optString("message","");if(body.length()>120)body=body.substring(0,120);
+                    nm.notify((int)(100000+(messageId%1000000000L)),builder.setSmallIcon(R.mipmap.ic_launcher).setContentTitle(m.optString("profile_name","Ученик")+" · Чат 8Б").setContentText(body).setAutoCancel(true).build());
+                }
+                if(newest>cursor)np.edit().putLong("chat_last_id",newest).apply();
+            }
+            @Override public void onError(String error){chatNotificationFetchInProgress=false;android.util.Log.w("ChatNotifications",error);}
+        });
+    }
+
     private void checkLessonReminder() {
         SharedPreferences np=getSharedPreferences("notifications",MODE_PRIVATE);
         if(!np.getBoolean("notify_reminders",false))return;
@@ -2189,6 +2226,8 @@ public class MainActivity extends Activity {
         handler.post(ticker);
         handler.removeCallbacks(lessonReminderTicker);
         handler.post(lessonReminderTicker);
+        handler.removeCallbacks(chatNotificationTicker);
+        handler.post(chatNotificationTicker);
         long pendingDownload = getPreferences(MODE_PRIVATE).getLong("pending_update_download", -1L);
         long pending = getPreferences(MODE_PRIVATE).getLong("pending_install_download", -1L);
         if (pending == -1L && pendingDownload != -1L) {
@@ -2219,6 +2258,7 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(ticker);
         handler.removeCallbacks(chatTicker);
         handler.removeCallbacks(lessonReminderTicker);
+        handler.removeCallbacks(chatNotificationTicker);
         super.onPause();
     }
 }
