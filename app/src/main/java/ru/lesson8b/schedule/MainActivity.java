@@ -47,8 +47,21 @@ public class MainActivity extends Activity {
     private final NavIcon[] navIcons = new NavIcon[4];
     private int page = 0;
     private int navShown = -1, navItemW = 0, slideDir = 0, backdropAccent = 0;
-    private boolean brightAccent, compact;
+    private boolean compact;
+    private int selectedAccent;
     private SharedPreferences prefs;
+
+    private final String[] accentNames = {
+        "Лазурный", "Фиолетовый", "Розовый", "Коралловый", "Янтарный",
+        "Мятный", "Изумрудный", "Бирюзовый", "Индиго", "Ледяной"
+    };
+    private final int[] accentColors = {
+        Color.rgb(104, 169, 245), Color.rgb(167, 139, 250),
+        Color.rgb(240, 138, 184), Color.rgb(242, 140, 117),
+        Color.rgb(232, 180, 93), Color.rgb(98, 205, 176),
+        Color.rgb(85, 185, 138), Color.rgb(85, 199, 217),
+        Color.rgb(120, 140, 235), Color.rgb(174, 198, 229)
+    };
 
     // ───────── палитра ─────────
     private final int bg = Color.rgb(10, 14, 21);
@@ -67,9 +80,10 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("appearance", MODE_PRIVATE);
-        brightAccent = prefs.getBoolean("bright", false);
         compact = prefs.getBoolean("compact", false);
-        accent = brightAccent ? Color.rgb(215, 224, 239) : Color.rgb(174, 198, 229);
+        selectedAccent = Math.max(0, Math.min(accentColors.length - 1,
+                prefs.getInt("accent_index", 9)));
+        accent = accentColors[selectedAccent];
         getWindow().setStatusBarColor(bg);
         getWindow().setNavigationBarColor(bg);
         getWindow().getDecorView().setSystemUiVisibility(0);
@@ -816,10 +830,15 @@ public class MainActivity extends Activity {
         list.addView(display("Настройки", 36, white), tp);
 
         put(list, sectionLabel("Внешний вид"), 26);
+        LinearLayout colorsGroup = group();
+        addAccentPalette(colorsGroup);
+        put(list, colorsGroup, 10);
+
         LinearLayout g1 = group();
-        addToggle(g1, "Светлый акцент", "Мягкий холодный оттенок", brightAccent, v -> { brightAccent = v; savePrefs(); });
-        divider(g1);
-        addToggle(g1, "Компактные уроки", "Показывать расписание плотнее", compact, v -> { compact = v; savePrefs(); });
+        addToggle(g1, "Компактные уроки", "Показывать расписание плотнее", compact, v -> {
+            compact = v;
+            savePrefs();
+        });
         put(list, g1, 10);
 
         put(list, sectionLabel("Приложение"), 26);
@@ -942,12 +961,81 @@ public class MainActivity extends Activity {
         return "1.1";
     }
 
-    private void savePrefs() {
-        prefs.edit().putBoolean("bright", brightAccent).putBoolean("compact", compact).apply();
-        accent = brightAccent ? Color.rgb(215, 224, 239) : Color.rgb(174, 198, 229);
+    private void addAccentPalette(LinearLayout box) {
+        LinearLayout heading = column();
+        heading.setPadding(dp(14), dp(13), dp(14), dp(8));
+        heading.addView(label("Акцентный цвет", 15, white, true), lp(-2, -2));
+        LinearLayout.LayoutParams hint = lp(-2, -2);
+        hint.topMargin = dp(4);
+        heading.addView(label("Выбери оттенок интерфейса", 11, muted, false), hint);
+        box.addView(heading, lp(-1, -2));
+
+        for (int rowIndex = 0; rowIndex < 2; rowIndex++) {
+            LinearLayout colorRow = row();
+            colorRow.setGravity(Gravity.CENTER);
+            for (int col = 0; col < 5; col++) {
+                final int index = rowIndex * 5 + col;
+                LinearLayout item = column();
+                item.setGravity(Gravity.CENTER);
+                item.setPadding(dp(2), dp(8), dp(2), dp(9));
+
+                FrameLayout swatch = new FrameLayout(this);
+                GradientDrawable ring = oval(Color.TRANSPARENT);
+                ring.setStroke(dp(selectedAccent == index ? 2 : 1),
+                        alpha(white, selectedAccent == index ? 230 : 48));
+                swatch.setBackground(ring);
+                swatch.setPadding(dp(4), dp(4), dp(4), dp(4));
+                View dot = new View(this);
+                dot.setBackground(oval(accentColors[index]));
+                swatch.addView(dot, new FrameLayout.LayoutParams(-1, -1));
+                if (selectedAccent == index) {
+                    TextView check = label("✓", 16, Color.WHITE, true);
+                    check.setGravity(Gravity.CENTER);
+                    swatch.addView(check, new FrameLayout.LayoutParams(-1, -1));
+                }
+                item.addView(swatch, lp(38, 38));
+
+                TextView name = label(accentNames[index], 9,
+                        selectedAccent == index ? white : muted, selectedAccent == index);
+                name.setGravity(Gravity.CENTER);
+                name.setMaxLines(1);
+                LinearLayout.LayoutParams nameLp = lp(-1, -2);
+                nameLp.topMargin = dp(6);
+                item.addView(name, nameLp);
+
+                item.setOnClickListener(v -> selectAccent(index));
+                press(item);
+                colorRow.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
+            }
+            LinearLayout.LayoutParams rowLp = lp(-1, -2);
+            rowLp.leftMargin = dp(8);
+            rowLp.rightMargin = dp(8);
+            box.addView(colorRow, rowLp);
+        }
+    }
+
+    private void selectAccent(int index) {
+        if (index < 0 || index >= accentColors.length || selectedAccent == index) return;
+        selectedAccent = index;
+        accent = accentColors[index];
+        prefs.edit().putInt("accent_index", index).apply();
         updateNav();
-        // небольшая пауза, чтобы успела доиграть анимация переключателя
-        handler.postDelayed(() -> { if (page == 2) showSettings(false); }, 240);
+        if (page == 0) showHome(false);
+        else if (page == 1) showWeek(false);
+        else if (page == 2) showSettings(false);
+        else showAbout();
+    }
+
+    private void savePrefs() {
+        prefs.edit().putBoolean("compact", compact)
+                .putInt("accent_index", selectedAccent).apply();
+        updateNav();
+        handler.postDelayed(() -> {
+            if (page == 0) showHome(false);
+            else if (page == 1) showWeek(false);
+            else if (page == 2) showSettings(false);
+            else showAbout();
+        }, 240);
     }
 
     // ═════════════════════════════════════════════════════════
