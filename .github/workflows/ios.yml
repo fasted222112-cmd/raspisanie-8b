@@ -23,7 +23,15 @@ jobs:
         run: xcodegen generate --spec iOS/project.yml --project iOS/Raspisanie8B.xcodeproj
       - name: Build for iOS Simulator
         run: |
-          xcodebuild             -project iOS/Raspisanie8B.xcodeproj             -scheme Raspisanie8B             -sdk iphonesimulator             -configuration Debug             -destination 'generic/platform=iOS Simulator'             CODE_SIGNING_ALLOWED=NO             build
+          xcodebuild \
+            -project iOS/Raspisanie8B.xcodeproj \
+            -scheme Raspisanie8B \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
       - name: Package simulator app
         run: |
           cd build/Build/Products/Debug-iphonesimulator
