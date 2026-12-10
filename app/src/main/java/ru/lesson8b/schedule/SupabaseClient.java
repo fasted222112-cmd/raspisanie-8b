@@ -112,10 +112,15 @@ public final class SupabaseClient {
 
     public static void setDeviceBan(String pin, String deviceId, boolean banned,
                                     String reason, Callback<JSONObject> callback) {
+        setDeviceBan(pin, deviceId, banned, reason, null, callback);
+    }
+
+    public static void setDeviceBan(String pin, String deviceId, boolean banned,
+                                    String reason, String bannedUntil, Callback<JSONObject> callback) {
         run(() -> request("/rest/v1/rpc/admin_set_device_ban", "POST", null,
                 new JSONObject().put("p_pin", pin).put("p_device_id", deviceId)
                         .put("p_banned", banned).put("p_reason", reason)
-                        .put("p_banned_until", JSONObject.NULL)), callback);
+                        .put("p_banned_until", bannedUntil == null ? JSONObject.NULL : bannedUntil)), callback);
     }
 
     public static void fetchAdminAudit(String pin, Callback<JSONArray> callback) {
