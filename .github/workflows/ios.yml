@@ -1,6 +1,13 @@
 name: Build iOS app
 
 on:
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - "iOS/**"
+      - "Windows/**"
+      - ".github/workflows/ios.yml"
+      - ".github/workflows/windows.yml"
   push:
     branches: [ "main" ]
     paths:
