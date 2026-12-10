@@ -26,7 +26,14 @@ import java.time.DayOfWeek;
 import java.util.Locale;
 
 public class AdminActivity extends Activity {
-    private final int bg=Color.rgb(10,14,21), white=Color.rgb(241,245,252), muted=Color.rgb(164,176,194), accent=Color.rgb(174,198,229);
+    private final int bg=Color.rgb(10,14,21), white=Color.rgb(241,245,252), muted=Color.rgb(164,176,194);
+    private int accent=Color.rgb(174,198,229);
+    private final int[] accents={
+        Color.rgb(104,169,245),Color.rgb(167,139,250),Color.rgb(240,138,184),
+        Color.rgb(242,140,117),Color.rgb(232,180,93),Color.rgb(98,205,176),
+        Color.rgb(85,185,138),Color.rgb(85,199,217),Color.rgb(120,140,235),
+        Color.rgb(174,198,229)
+    };
     private LinearLayout root, body;
     private ScrollView bodyScroll;
     private final StringBuilder pinInput = new StringBuilder();
@@ -38,6 +45,8 @@ public class AdminActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        int accentIndex=getSharedPreferences("appearance",MODE_PRIVATE).getInt("accent_index",9);
+        if(accentIndex>=0&&accentIndex<accents.length)accent=accents[accentIndex];
         shell();
         if (sessionAuthorized && sessionAdminPin != null && !sessionAdminPin.isEmpty()) {
             adminPin = sessionAdminPin;
