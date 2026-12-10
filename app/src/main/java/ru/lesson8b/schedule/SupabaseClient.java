@@ -109,6 +109,28 @@ public final class SupabaseClient {
         });
     }
 
+    public static void chatSetProfile(String deviceId, String name, String avatarData, Callback<JSONObject> callback) {
+        run(() -> request("/rest/v1/rpc/chat_set_profile", "POST", null,
+                new JSONObject().put("p_device_id", deviceId).put("p_name", name)
+                        .put("p_avatar_data", avatarData == null ? JSONObject.NULL : avatarData)), callback);
+    }
+
+    public static void chatSendMessage(String deviceId, String message, Callback<JSONObject> callback) {
+        run(() -> request("/rest/v1/rpc/chat_send_message", "POST", null,
+                new JSONObject().put("p_device_id", deviceId).put("p_message", message)), callback);
+    }
+
+    public static void chatFetchMessages(String deviceId, long afterId, Callback<JSONArray> callback) {
+        run(() -> request("/rest/v1/rpc/chat_fetch_messages", "POST", null,
+                new JSONObject().put("p_device_id", deviceId).put("p_after_id", afterId)),
+                new Callback<JSONObject>() {
+            @Override public void onSuccess(JSONObject value) {
+                callback.onSuccess(value.optJSONArray("data") == null ? new JSONArray() : value.optJSONArray("data"));
+            }
+            @Override public void onError(String message) { callback.onError(message); }
+        });
+    }
+
     public static void registerDevice(String id, String name, String manufacturer,
                                       String model, String version, Callback<JSONObject> callback) {
         run(() -> request("/rest/v1/rpc/device_ping", "POST", null,
