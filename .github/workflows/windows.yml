@@ -22,7 +22,7 @@ jobs:
         with:
           dotnet-version: "8.0.x"
       - name: Publish self-contained Windows app
-        run: dotnet publish Windows/Raspisanie8B.Windows/Raspisanie8B.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+        run: dotnet publish Windows/Raspisanie8B.Windows/Raspisanie8B.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o Windows/publish
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
       - name: Build Windows installer
@@ -38,12 +38,12 @@ jobs:
           & $iscc 'Windows/installer.iss'
 
       - name: Package portable build
-        run: Compress-Archive -Path publish/* -DestinationPath Raspisanie8B-Windows-x64-Portable.zip
+        run: Compress-Archive -Path Windows/publish/* -DestinationPath Raspisanie8B-Windows-x64-Portable.zip
       - name: Upload Windows installer and portable build
         uses: actions/upload-artifact@v4
         with:
           name: raspisanie-8b-windows-x64
           path: |
-            installer/Raspisanie8B-Setup-x64.exe
+            Windows/installer/Raspisanie8B-Setup-x64.exe
             Raspisanie8B-Windows-x64-Portable.zip
           retention-days: 14
