@@ -13,6 +13,10 @@ public final class ScheduleData {
     };
     public static final String[] START = {"08:00","08:45","09:35","10:25","11:15","12:05","12:50"};
     public static final String[] END = {"08:40","09:25","10:15","11:05","11:55","12:45","13:30"};
+    public static final String[][] START_BY_DAY = {START.clone(),START.clone(),START.clone(),START.clone(),START.clone()};
+    public static final String[][] END_BY_DAY = {END.clone(),END.clone(),END.clone(),END.clone(),END.clone()};
+    public static String start(DayOfWeek day,int lesson){int d=day.getValue()-1;return d>=0&&d<5&&lesson<START_BY_DAY[d].length?START_BY_DAY[d][lesson]:START[lesson];}
+    public static String end(DayOfWeek day,int lesson){int d=day.getValue()-1;return d>=0&&d<5&&lesson<END_BY_DAY[d].length?END_BY_DAY[d][lesson]:END[lesson];}
 
     private ScheduleData() {}
 
@@ -39,7 +43,7 @@ public final class ScheduleData {
         String[] subjects = subjects(day);
         if (subjects.length == 0) return "Сегодня выходной";
         for (int i = 0; i < subjects.length; i++) {
-            LocalTime start = at(START[i]), end = at(END[i]);
+            LocalTime start = at(start(day,i)), end = at(end(day,i));
             if (!now.isBefore(start) && now.isBefore(end)) return "Сейчас · " + (i + 1) + "-й урок";
             if (now.isBefore(start)) return "Перемена · до " + (i + 1) + "-го урока";
         }
@@ -58,7 +62,7 @@ public final class ScheduleData {
         for (int i = 0; i < subjects.length; i++) {
             LocalTime start = at(START[i]), end = at(END[i]);
             if (!now.isBefore(start) && now.isBefore(end)) return "До конца: " + minutes(end.toSecondOfDay() - now.toSecondOfDay());
-            if (now.isBefore(start)) return "Начало в " + START[i];
+            if (now.isBefore(start)) return "Начало в " + start(day,i);
         }
         return "До завтра!";
     }
