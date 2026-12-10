@@ -1520,8 +1520,13 @@ public class MainActivity extends Activity {
             SupabaseClient.chatSetProfile(deviceId, name, null, new SupabaseClient.Callback<org.json.JSONObject>() {
                 @Override public void onSuccess(org.json.JSONObject result) {
                     if (isFinishing()) return;
+                    String savedNameColor = result.optString("profile_name_color", "#AEC6E5");
+                    try { selectedNameColor = Color.parseColor(savedNameColor); }
+                    catch (Exception ignored) { selectedNameColor = accentColors[9]; }
                     getSharedPreferences("student_profile", MODE_PRIVATE).edit()
-                            .putString("profile_name", name).remove("avatar_data").apply();
+                            .putString("profile_name", name)
+                            .putString("profile_name_color", savedNameColor)
+                            .remove("avatar_data").apply();
                     profileReady = true;
                     showAvatarPrompt();
                 }
