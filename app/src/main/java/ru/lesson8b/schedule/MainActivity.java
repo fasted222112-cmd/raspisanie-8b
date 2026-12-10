@@ -63,6 +63,9 @@ public class MainActivity extends Activity {
     private boolean profileSetupShown;
     private boolean chatFetchInProgress;
     private long chatLastId = 0L;
+    private long chatOldestId = 0L;
+    private boolean chatHistoryLoading;
+    private boolean chatHasMore = true;
     private LinearLayout chatMessages;
     private android.widget.ScrollView chatScroll;
     private EditText chatComposer;
@@ -1304,21 +1307,68 @@ public class MainActivity extends Activity {
     private void showRequiredNameDialog() {
         if (profileSetupShown || isFinishing()) return;
         profileSetupShown = true;
-        final EditText nameInput = new EditText(this);
+        if (navWrap != null) navWrap.setVisibility(View.GONE);
+        if (scrim != null) scrim.setVisibility(View.GONE);
+        content.removeAllViews();
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout card = column();
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setPadding(dp(24), dp(28), dp(24), dp(28));
+        card.setBackground(glassDrawable(30, surface));
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
+        cardParams.gravity = Gravity.CENTER;
+        cardParams.setMargins(0, dp(36), 0, dp(36));
+
+        TextView brand = label("РАСПИСАНИЕ 8Б", 11, accent, true);
+        brand.setLetterSpacing(.16f);
+        card.addView(brand);
+        TextView title = display("Добро пожаловать!", 27, white);
+        title.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams titleParams = lp(-1, -2);
+        titleParams.topMargin = dp(24);
+        card.addView(title, titleParams);
+        TextView subtitle = label("Как тебя зовут?", 16, white, true);
+        subtitle.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams subtitleParams = lp(-1, -2);
+        subtitleParams.topMargin = dp(12);
+        card.addView(subtitle, subtitleParams);
+        TextView description = label("Создай профиль, чтобы пользоваться чатом класса. Имя будет видно одноклассникам и в панели администратора.", 13, muted, false);
+        description.setGravity(Gravity.CENTER);
+        description.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams descParams = lp(-1, -2);
+        descParams.topMargin = dp(10);
+        card.addView(description, descParams);
+
+        EditText nameInput = new EditText(this);
         nameInput.setSingleLine(true);
-        nameInput.setHint("Например, Кирилл");
+        nameInput.setTextSize(16);
         nameInput.setTextColor(white);
         nameInput.setHintTextColor(muted);
-        nameInput.setPadding(dp(14), dp(12), dp(14), dp(12));
-        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
-                .setTitle("Как тебя зовут?")
-                .setMessage("Укажи имя, которое увидят одноклассники в чате и администратор приложения.")
-                .setView(nameInput)
-                .setCancelable(false)
-                .setPositiveButton("Продолжить", null)
-                .create();
-        dialog.setCanceledOnTouchOutside(false);
-        dialog.setOnShowListener(v -> dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+        nameInput.setHint("Твоё имя");
+        nameInput.setPadding(dp(16), dp(14), dp(16), dp(14));
+        nameInput.setBackground(glassDrawable(18, Color.rgb(17, 24, 36)));
+        LinearLayout.LayoutParams inputParams = lp(-1, dp(54));
+        inputParams.topMargin = dp(26);
+        card.addView(nameInput, inputParams);
+
+        TextView continueButton = label("Продолжить", 15, Color.WHITE, true);
+        continueButton.setGravity(Gravity.CENTER);
+        continueButton.setBackground(shape(accent, alpha(accent, 130), 18));
+        LinearLayout.LayoutParams buttonParams = lp(-1, dp(54));
+        buttonParams.topMargin = dp(16);
+        card.addView(continueButton, buttonParams);
+        TextView note = label("Пароль не нужен. Имя можно будет изменить позже.", 11, muted, false);
+        note.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams noteParams = lp(-1, -2);
+        noteParams.topMargin = dp(16);
+        card.addView(note, noteParams);
+
+        scroll.addView(card, new ScrollView.LayoutParams(-1, -2));
+        content.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        continueButton.setOnClickListener(v -> {
             String name = nameInput.getText().toString().trim().replaceAll("\\s+", " ");
             if (name.length() < 2 || name.length() > 24) {
                 nameInput.setError("От 2 до 24 символов");
@@ -1326,46 +1376,99 @@ public class MainActivity extends Activity {
             }
             String deviceId = getSharedPreferences("device_identity", MODE_PRIVATE).getString("device_id", "");
             if (deviceId.isEmpty()) {
-                nameInput.setError("Нет связи с регистрацией устройства. Попробуй ещё раз.");
+                nameInput.setError("Подожди регистрацию устройства и попробуй снова");
                 return;
             }
-            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+            continueButton.setEnabled(false);
+            continueButton.setText("Сохраняем…");
             SupabaseClient.chatSetProfile(deviceId, name, null, new SupabaseClient.Callback<org.json.JSONObject>() {
                 @Override public void onSuccess(org.json.JSONObject result) {
                     if (isFinishing()) return;
                     getSharedPreferences("student_profile", MODE_PRIVATE).edit()
                             .putString("profile_name", name).remove("avatar_data").apply();
                     profileReady = true;
-                    dialog.dismiss();
-                    profileSetupShown = false;
                     showAvatarPrompt();
                 }
                 @Override public void onError(String error) {
                     if (isFinishing()) return;
-                    dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+                    continueButton.setEnabled(true);
+                    continueButton.setText("Продолжить");
                     nameInput.setError("Не удалось сохранить имя");
                     android.widget.Toast.makeText(MainActivity.this, error, android.widget.Toast.LENGTH_LONG).show();
                 }
             });
-        }));
-        dialog.show();
+        });
     }
 
     private void showAvatarPrompt() {
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("Добавить аватарку?")
-                .setMessage("Можешь выбрать фотографию профиля или пропустить этот шаг.")
-                .setPositiveButton("Выбрать фото", (d, w) -> {
-                    Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                    pick.setType("image/*");
-                    pick.addCategory(Intent.CATEGORY_OPENABLE);
-                    startActivityForResult(pick, PICK_CHAT_AVATAR);
-                })
-                .setNegativeButton("Пропустить", (d, w) -> {
-                    page = 0; updateNav(); showHome(false);
-                })
-                .setCancelable(false)
-                .show();
+        if (isFinishing()) return;
+        content.removeAllViews();
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout card = column();
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setPadding(dp(24), dp(28), dp(24), dp(28));
+        card.setBackground(glassDrawable(30, surface));
+
+        TextView brand = label("РАСПИСАНИЕ 8Б", 11, accent, true);
+        brand.setLetterSpacing(.16f);
+        card.addView(brand);
+        TextView title = display("Добавим аватарку?", 26, white);
+        title.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams titleParams = lp(-1, -2);
+        titleParams.topMargin = dp(24);
+        card.addView(title, titleParams);
+        TextView description = label("Поставь фотографию профиля или пропусти этот шаг. Аватарка будет отображаться рядом с твоими сообщениями.", 13, muted, false);
+        description.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams descParams = lp(-1, -2);
+        descParams.topMargin = dp(12);
+        card.addView(description, descParams);
+
+        TextView avatarPlaceholder = label("У", 42, accent, true);
+        avatarPlaceholder.setGravity(Gravity.CENTER);
+        avatarPlaceholder.setBackground(oval(alpha(accent, 38)));
+        LinearLayout.LayoutParams avatarParams = lp(dp(112), dp(112));
+        avatarParams.topMargin = dp(28);
+        card.addView(avatarPlaceholder, avatarParams);
+
+        TextView choose = label("Выбрать фотографию", 15, Color.WHITE, true);
+        choose.setGravity(Gravity.CENTER);
+        choose.setBackground(shape(accent, alpha(accent, 130), 18));
+        LinearLayout.LayoutParams chooseParams = lp(-1, dp(54));
+        chooseParams.topMargin = dp(28);
+        card.addView(choose, chooseParams);
+        choose.setOnClickListener(v -> {
+            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            pick.setType("image/*");
+            pick.addCategory(Intent.CATEGORY_OPENABLE);
+            startActivityForResult(pick, PICK_CHAT_AVATAR);
+        });
+
+        TextView skip = label("Пропустить", 14, muted, true);
+        skip.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams skipParams = lp(-1, dp(48));
+        skipParams.topMargin = dp(8);
+        card.addView(skip, skipParams);
+        skip.setOnClickListener(v -> finishProfileSetup());
+
+        scroll.addView(card, new ScrollView.LayoutParams(-1, -2));
+        content.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+    }
+
+    private void finishProfileSetup() {
+        profileReady = true;
+        profileSetupShown = false;
+        if (navWrap != null) navWrap.setVisibility(View.VISIBLE);
+        if (scrim != null) scrim.setVisibility(View.VISIBLE);
+        page = 0;
+        updateNav();
+        showHome(false);
+    }
+
+    @Override public void onBackPressed() {
+        if (profileSetupShown) return;
+        super.onBackPressed();
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -1402,7 +1505,8 @@ public class MainActivity extends Activity {
                 @Override public void onSuccess(org.json.JSONObject result) {
                     getSharedPreferences("student_profile", MODE_PRIVATE).edit().putString("avatar_data", avatar).apply();
                     android.widget.Toast.makeText(MainActivity.this, "Аватарка сохранена", android.widget.Toast.LENGTH_SHORT).show();
-                    if (page == 4) showChat(false);
+                    if (profileSetupShown) finishProfileSetup();
+                    else if (page == 4) showChat(false);
                 }
                 @Override public void onError(String error) {
                     android.widget.Toast.makeText(MainActivity.this, "Не удалось сохранить аватарку: " + error, android.widget.Toast.LENGTH_LONG).show();
@@ -1418,6 +1522,9 @@ public class MainActivity extends Activity {
         if (!profileReady) return;
         handler.removeCallbacks(chatTicker);
         chatLastId = 0L;
+        chatOldestId = 0L;
+        chatHasMore = true;
+        chatHistoryLoading = false;
         startContent(animate);
         LinearLayout list = screen();
         list.addView(label("ОБЩЕНИЕ КЛАССА", 10, accent, true), lp(-2, -2));
@@ -1440,6 +1547,11 @@ public class MainActivity extends Activity {
         messagesParams.topMargin = dp(18);
         list.addView(chatScroll, messagesParams);
         chatScroll.setBackground(glassDrawable(24, surface));
+        chatScroll.setOnScrollChangeListener((View v, int scrollX, int scrollY, int oldX, int oldY) -> {
+            if (scrollY <= dp(24) && chatHasMore && !chatHistoryLoading && chatOldestId > 0) {
+                loadOlderChatMessages();
+            }
+        });
 
         LinearLayout composer = row();
         composer.setPadding(dp(8), dp(7), dp(8), dp(7));
@@ -1505,8 +1617,11 @@ public class MainActivity extends Activity {
             @Override public void onSuccess(org.json.JSONArray rows) {
                 chatFetchInProgress = false;
                 if (isFinishing() || page != 4 || chatMessages == null) return;
-                if (initial) chatMessages.removeAllViews();
-                else if (rows.length() > 0 && chatMessages.getChildCount() == 1
+                if (initial) {
+                    chatMessages.removeAllViews();
+                    chatOldestId = rows.length() > 0 ? rows.optJSONObject(0).optLong("id", 0L) : 0L;
+                    chatHasMore = rows.length() >= 50;
+                } else if (rows.length() > 0 && chatMessages.getChildCount() == 1
                         && chatMessages.getChildAt(0) instanceof TextView
                         && ((TextView) chatMessages.getChildAt(0)).getText().toString().startsWith("Пока сообщений нет")) {
                     chatMessages.removeViewAt(0);
@@ -1532,6 +1647,42 @@ public class MainActivity extends Activity {
                     TextView retry = label("Не удалось загрузить чат. Проверь интернет и открой вкладку снова.", 12, muted, false);
                     chatMessages.addView(retry, lp(-1, -2));
                 }
+            }
+        });
+    }
+
+    private void loadOlderChatMessages() {
+        if (chatHistoryLoading || !chatHasMore || chatOldestId <= 0 || chatMessages == null) return;
+        String deviceId = getSharedPreferences("device_identity", MODE_PRIVATE).getString("device_id", "");
+        if (deviceId.isEmpty()) return;
+        chatHistoryLoading = true;
+        final int oldHeight = chatMessages.getHeight();
+        final int oldScroll = chatScroll.getScrollY();
+        SupabaseClient.chatFetchOlderMessages(deviceId, chatOldestId, new SupabaseClient.Callback<org.json.JSONArray>() {
+            @Override public void onSuccess(org.json.JSONArray rows) {
+                chatHistoryLoading = false;
+                if (isFinishing() || page != 4 || chatMessages == null) return;
+                if (rows.length() == 0) {
+                    chatHasMore = false;
+                    return;
+                }
+                for (int i = rows.length() - 1; i >= 0; i--) {
+                    org.json.JSONObject item = rows.optJSONObject(i);
+                    if (item == null) continue;
+                    addChatMessage(item);
+                    View added = chatMessages.getChildAt(chatMessages.getChildCount() - 1);
+                    chatMessages.removeView(added);
+                    chatMessages.addView(added, 0);
+                }
+                chatOldestId = rows.optJSONObject(0).optLong("id", chatOldestId);
+                if (rows.length() < 50) chatHasMore = false;
+                chatMessages.post(() -> {
+                    int newHeight = chatMessages.getHeight();
+                    chatScroll.scrollTo(0, oldScroll + Math.max(0, newHeight - oldHeight));
+                });
+            }
+            @Override public void onError(String error) {
+                chatHistoryLoading = false;
             }
         });
     }
@@ -1563,7 +1714,18 @@ public class MainActivity extends Activity {
         bubble.setBackground(glassDrawable(18, Color.rgb(31, 40, 56)));
         LinearLayout.LayoutParams bubbleParams = new LinearLayout.LayoutParams(0, -2, 1);
         bubbleParams.leftMargin = dp(9);
-        bubble.addView(label(item.optString("profile_name", "Ученик"), 12, accent, true));
+        LinearLayout senderLine = row();
+        senderLine.setGravity(Gravity.CENTER_VERTICAL);
+        senderLine.addView(label(item.optString("profile_name", "Ученик"), 12, accent, true));
+        if (item.optBoolean("is_chat_admin", false)) {
+            TextView adminBadge = label("АДМИН", 9, Color.WHITE, true);
+            adminBadge.setPadding(dp(6), dp(3), dp(6), dp(3));
+            adminBadge.setBackground(shape(alpha(accent, 70), alpha(accent, 150), 7));
+            LinearLayout.LayoutParams badgeParams = lp(-2, -2);
+            badgeParams.leftMargin = dp(7);
+            senderLine.addView(adminBadge, badgeParams);
+        }
+        bubble.addView(senderLine);
         TextView body = label(item.optString("message", ""), 14, white, false);
         body.setMaxWidth(getResources().getDisplayMetrics().widthPixels - dp(115));
         body.setSingleLine(false);
