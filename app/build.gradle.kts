@@ -3,6 +3,7 @@ plugins { id("com.android.application") }
 dependencies { implementation("androidx.core:core:1.15.0") }
 
 val appVersionCode = providers.gradleProperty("versionCode").orElse("1").get().toInt()
+val appVersionName = providers.gradleProperty("versionName").orElse("1.0.$appVersionCode").get()
 
 android {
     namespace = "ru.lesson8b.schedule"
@@ -13,7 +14,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = appVersionCode
-        versionName = "1.0.$appVersionCode"
+        versionName = appVersionName
     }
 
     signingConfigs {
