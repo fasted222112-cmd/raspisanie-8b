@@ -1360,7 +1360,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams buttonParams = lp(-1, dp(54));
         buttonParams.topMargin = dp(16);
         card.addView(continueButton, buttonParams);
-        TextView note = label("Пароль не нужен. Имя можно будет изменить позже.", 11, muted, false);
+        TextView note = label("Пароль не нужен. Имя будет видно в чате и панели администратора.", 11, muted, false);
         note.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams noteParams = lp(-1, -2);
         noteParams.topMargin = dp(16);
