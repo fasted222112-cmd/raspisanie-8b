@@ -77,9 +77,20 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         java.time.DayOfWeek day=LocalDate.now().getDayOfWeek();
         LocalTime now=LocalTime.now();
         int accent = currentAccent(context);
-        v.setTextColor(R.id.widget_day, accent);
-        v.setTextColor(R.id.widget_remaining, accent);
-        v.setTextColor(R.id.widget_status, blend(accent, 0.78f));
+        int accentIndex = context.getSharedPreferences("appearance", Context.MODE_PRIVATE).getInt("accent_index", 9);
+        if (accentIndex < 0 || accentIndex > 9) accentIndex = 9;
+        int[] backgrounds = {
+            R.drawable.widget_background_0, R.drawable.widget_background_1,
+            R.drawable.widget_background_2, R.drawable.widget_background_3,
+            R.drawable.widget_background_4, R.drawable.widget_background_5,
+            R.drawable.widget_background_6, R.drawable.widget_background_7,
+            R.drawable.widget_background_8, R.drawable.widget_background_9
+        };
+        v.setInt(R.id.widget_root, "setBackgroundResource", backgrounds[accentIndex]);
+        v.setTextColor(R.id.widget_day, android.graphics.Color.WHITE);
+        v.setTextColor(R.id.widget_remaining, android.graphics.Color.WHITE);
+        v.setTextColor(R.id.widget_status, 0xEEFFFFFF);
+        v.setTextColor(R.id.widget_subject, android.graphics.Color.WHITE);
         v.setTextViewText(R.id.widget_day,ScheduleData.dayName(day).toUpperCase());
         v.setTextViewText(R.id.widget_status,ScheduleData.statusNow(day,now).toUpperCase());
         v.setTextViewText(R.id.widget_subject,ScheduleData.currentSubject(day,now));
