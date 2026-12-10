@@ -1,5 +1,7 @@
 plugins { id("com.android.application") }
 
+dependencies { implementation("androidx.core:core:1.15.0") }
+
 val appVersionCode = providers.gradleProperty("versionCode").orElse("1").get().toInt()
 
 android {
