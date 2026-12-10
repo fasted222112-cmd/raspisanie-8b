@@ -31,9 +31,9 @@ revoke all on public.admin_audit_log from anon, authenticated, public;
 
 create or replace function public.admin_validate_pin(p_pin text)
 returns jsonb language sql security definer set search_path = public
-as $
+as $func$
   select jsonb_build_object('valid', public.admin_pin_valid(p_pin));
-$;
+$func$;
 
 create or replace function public.device_ping(
   p_device_id uuid, p_device_name text, p_manufacturer text,
