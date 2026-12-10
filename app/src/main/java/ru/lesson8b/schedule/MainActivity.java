@@ -1628,7 +1628,7 @@ public class MainActivity extends Activity {
         SupabaseClient.chatFetchMessagesV2(deviceId, cursor, new SupabaseClient.Callback<org.json.JSONArray>() {
             @Override public void onSuccess(org.json.JSONArray rows) {
                 chatFetchInProgress = false;
-                if (isFinishing() || page != 4 || chatMessages == null) return;
+                if (isFinishing() || page != 2 || chatMessages == null) return;
                 if (initial) chatMessages.removeAllViews();
                 else if (rows.length() > 0 && chatMessages.getChildCount() == 1
                         && chatMessages.getChildAt(0) instanceof TextView
