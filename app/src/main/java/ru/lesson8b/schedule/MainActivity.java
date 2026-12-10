@@ -79,6 +79,7 @@ public class MainActivity extends Activity {
 
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
+            checkForBroadcastNotifications();
             if (page == 0 && content != null) showHome(false);
             handler.postDelayed(this, 30000);
         }
@@ -1224,6 +1225,7 @@ public class MainActivity extends Activity {
         SupabaseClient.registerDevice(deviceId, deviceName, manufacturer, model, versionName(),
                 new SupabaseClient.Callback<org.json.JSONObject>() {
             @Override public void onSuccess(org.json.JSONObject result) {
+                checkForBroadcastNotifications();
                 if (result.optBoolean("banned", false) && !isFinishing()) {
                     String reason = result.optString("reason", "Доступ ограничен администратором");
                     new android.app.AlertDialog.Builder(MainActivity.this)
@@ -1256,8 +1258,66 @@ public class MainActivity extends Activity {
             @Override public void onError(String error){}
         });
     }
+    private void requestNotificationPermissionIfNeeded() {
+        if (android.os.Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            SharedPreferences np=getSharedPreferences("notifications",MODE_PRIVATE);
+            if(!np.getBoolean("permission_requested",false)){
+                np.edit().putBoolean("permission_requested",true).apply();
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},7401);
+            }
+        }
+    }
+
+    private void checkForBroadcastNotifications() {
+        SharedPreferences np=getSharedPreferences("notifications",MODE_PRIVATE);
+        String deviceId=getSharedPreferences("device_identity",MODE_PRIVATE).getString("device_id","");
+        if(deviceId==null||deviceId.isEmpty())return;
+        long cursor=np.getLong("last_id",0L);
+        SupabaseClient.fetchDeviceNotifications(deviceId,cursor,new SupabaseClient.Callback<org.json.JSONArray>(){
+            @Override public void onSuccess(org.json.JSONArray rows) {
+                if(isFinishing()||rows==null||rows.length()==0)return;
+                if(android.os.Build.VERSION.SDK_INT>=33
+                        &&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                        !=android.content.pm.PackageManager.PERMISSION_GRANTED)return;
+                String channel="class_announcements";
+                if(android.os.Build.VERSION.SDK_INT>=26){
+                    android.app.NotificationManager nm=(android.app.NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+                    if(nm!=null)nm.createNotificationChannel(new android.app.NotificationChannel(
+                            channel,"Объявления класса",android.app.NotificationManager.IMPORTANCE_DEFAULT));
+                }
+                android.app.NotificationManager nm=(android.app.NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+                if(nm==null)return;
+                long newest=cursor;
+                for(int i=0;i<rows.length();i++){
+                    org.json.JSONObject item=rows.optJSONObject(i);if(item==null)continue;
+                    long id=item.optLong("id",0L);
+                    if(id<=cursor)continue;
+                    String title=item.optString("title","Расписание 8Б");
+                    String message=item.optString("message","");
+                    android.app.Notification.Builder builder=android.os.Build.VERSION.SDK_INT>=26
+                            ?new android.app.Notification.Builder(MainActivity.this,channel)
+                            :new android.app.Notification.Builder(MainActivity.this);
+                    android.app.Notification notification=builder.setSmallIcon(R.mipmap.ic_launcher)
+                            .setContentTitle(title).setContentText(message)
+                            .setStyle(new android.app.Notification.BigTextStyle().bigText(message))
+                            .setAutoCancel(true).build();
+                    nm.notify((int)(id%Integer.MAX_VALUE),notification);
+                    if(id>newest)newest=id;
+                }
+                if(newest>cursor)np.edit().putLong("last_id",newest).apply();
+            }
+            @Override public void onError(String error) {
+                android.util.Log.w("Announcements","Не удалось получить уведомления: "+error);
+            }
+        });
+    }
+
     @Override protected void onResume() {
         super.onResume();
+        requestNotificationPermissionIfNeeded();
+        checkForBroadcastNotifications();
         syncScheduleFromCloud();
         handler.removeCallbacks(ticker);
         handler.post(ticker);
