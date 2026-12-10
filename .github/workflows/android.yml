@@ -3,10 +3,12 @@ name: Build Android APK
 on:
   push:
     branches: [ "main" ]
+    tags:
+      - "android-v*"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -58,12 +60,45 @@ jobs:
             echo "::error::One or more Android signing secrets are missing."
             exit 1
           fi
-          gradle --no-daemon assembleRelease -PversionCode=${{ github.run_number }}
+          if [[ "$GITHUB_REF" == refs/tags/android-v* ]]; then
+            VERSION_NAME="${GITHUB_REF_NAME#android-v}"
+          else
+            VERSION_NAME="1.0.0"
+          fi
+          gradle --no-daemon assembleRelease -PversionCode=${{ github.run_number }} -PversionName="$VERSION_NAME"
 
-      - name: Upload signed APK
+      - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: raspisanie-8b-android-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Remove old Android releases and publish Android 1.0.0
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Keep the existing v1.0.0 release because it contains the Windows packages.
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
+            --jq '.[] | select(.tag_name != "v1.0.0" and any(.assets[]?; .name == "app-release.apk")) | .tag_name' |
+            while IFS= read -r tag; do
+              [ -z "$tag" ] || gh release delete "$tag" --yes
+            done
+
+          # Add the first Android APK to the existing v1.0.0 release without touching Windows assets.
+          gh release upload v1.0.0 app/build/outputs/apk/release/app-release.apk --clobber
+
+      - name: Publish subsequent Android release
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="$GITHUB_REF_NAME"
+          VERSION="${TAG#android-v}"
+          gh release create "$TAG" app/build/outputs/apk/release/app-release.apk \
+            --title "Расписание 8Б Android $VERSION" \
+            --notes "Первая/обновлённая версия Android-приложения Расписание 8Б."
