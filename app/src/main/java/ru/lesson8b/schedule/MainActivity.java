@@ -77,8 +77,8 @@ public class MainActivity extends Activity {
     private final String[] profileColors = {"#59E6B2","#7B8CFF","#FF75B5","#FF8872","#FFC15E","#8EE0C1","#39C58A","#38C7C7","#6675ED","#AEC6E5"};
     private final Runnable chatTicker = new Runnable() {
         @Override public void run() {
-            if (page == 4 && profileReady) fetchChatMessages(false);
-            if (!isFinishing() && page == 4) handler.postDelayed(this, 4000L);
+            if (page == 2 && profileReady) fetchChatMessages(false);
+            if (!isFinishing() && page == 2) handler.postDelayed(this, 4000L);
         }
     };
     private static final String UNKNOWN_AVATAR_BASE64 = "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";
@@ -360,27 +360,26 @@ public class MainActivity extends Activity {
                         c.drawRoundRect(rf, 2.6f, 2.6f, p);
                     }
                     break;
-                case 2: // ползунки
-                    float[] ys = { 6f, 12f, 18f }, ks = { 8f, 16f, 10f };
-                    for (int i = 0; i < 3; i++) {
-                        c.drawLine(3f, ys[i], ks[i] - 3.4f, ys[i], p);
-                        c.drawLine(ks[i] + 3.4f, ys[i], 21f, ys[i], p);
-                        c.drawCircle(ks[i], ys[i], 2.2f, p);
-                    }
-                    break;
-                case 3: // информация
-                    c.drawCircle(12, 12, 9f, p);
-                    c.drawLine(12, 11f, 12, 16.5f, p);
-                    p.setStyle(Paint.Style.FILL);
-                    c.drawCircle(12, 7.8f, 1.2f, p);
-                    break;
-                default: // чат
+                case 2: // чат
                     rf.set(3f, 4f, 21f, 18f);
                     c.drawRoundRect(rf, 4f, 4f, p);
                     c.drawLine(8f, 18f, 6f, 21f, p);
                     c.drawLine(6f, 21f, 12f, 18f, p);
                     c.drawLine(8f, 9f, 16f, 9f, p);
                     c.drawLine(8f, 13f, 14f, 13f, p);
+                    break;
+                case 3: // профиль
+                    c.drawCircle(12, 8, 4f, p);
+                    rf.set(4f, 14f, 20f, 23f);
+                    c.drawRoundRect(rf, 6f, 6f, p);
+                    break;
+                default: // настройки
+                    float[] ys = { 6f, 12f, 18f }, ks = { 8f, 16f, 10f };
+                    for (int i = 0; i < 3; i++) {
+                        c.drawLine(3f, ys[i], ks[i] - 3.4f, ys[i], p);
+                        c.drawLine(ks[i] + 3.4f, ys[i], 21f, ys[i], p);
+                        c.drawCircle(ks[i], ys[i], 2.2f, p);
+                    }
                     break;
             }
             c.restore();
@@ -459,7 +458,7 @@ public class MainActivity extends Activity {
         nav = row();
         navWrap.addView(nav, new FrameLayout.LayoutParams(-1, -1));
 
-        String[] names = { "Сегодня", "Неделя", "Настройки", "О приложении", "Чат" };
+        String[] names = { "Сегодня", "Неделя", "Чат", "Профиль", "Ещё" };
         for (int i = 0; i < 5; i++) {
             final int index = i;
             LinearLayout item = column();
@@ -486,9 +485,9 @@ public class MainActivity extends Activity {
                 updateNav();
                 if (index == 0) showHome(true);
                 else if (index == 1) showWeek();
-                else if (index == 2) showSettings();
-                else if (index == 3) showAbout();
-                else showChat(true);
+                else if (index == 2) showChat(true);
+                else if (index == 3) showProfile(true);
+                else showSettings();
             });
             nav.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
         }
@@ -898,25 +897,15 @@ public class MainActivity extends Activity {
         });
         put(list, g1, 10);
 
-        put(list, sectionLabel("Профиль и достижения"), 26);
-        LinearLayout profileGroup = group();
-        addValueRow(profileGroup, "Цвет имени", "Как тебя видят в чате", profileNameColor);
-        LinearLayout nameColors = row(); nameColors.setPadding(dp(10),dp(8),dp(10),dp(8));
-        for(String color:profileColors){final String chosen=color;View dot=new View(this);GradientDrawable swatch=oval(Color.parseColor(color));if(color.equalsIgnoreCase(profileNameColor))swatch.setStroke(dp(3),Color.WHITE);dot.setBackground(swatch);LinearLayout.LayoutParams p=lp(25,25);p.rightMargin=dp(7);nameColors.addView(dot,p);
-            dot.setOnClickListener(v->{String id=getSharedPreferences("device_identity",MODE_PRIVATE).getString("device_id","");String name=getSharedPreferences("student_profile",MODE_PRIVATE).getString("profile_name","");SupabaseClient.chatUpdateProfile(id,name,chosen,new SupabaseClient.Callback<org.json.JSONObject>(){
-                @Override public void onSuccess(org.json.JSONObject value){profileNameColor=chosen;showSettings(false);}
-                @Override public void onError(String error){toastChatError(error);}
-            });});}
-        profileGroup.addView(nameColors,lp(-1,-2));divider(profileGroup);
-        addActionRow(profileGroup,"Достижения и уровни","Прогресс, очки и награды","🏆",v->showAchievementsDialog());
-        put(list,profileGroup,10);
-
         put(list, sectionLabel("Приложение"), 26);
         LinearLayout g2 = group();
         addValueRow(g2, "Версия", "Расписание 8Б", versionName());
         divider(g2);
         addActionRow(g2, "Проверить обновления", "Скачать и установить новую версию прямо здесь", "↗", v -> checkForUpdates());
         put(list, g2, 10);
+        LinearLayout aboutGroup = group();
+        addActionRow(aboutGroup, "О приложении", "Версия и информация о Расписании 8Б", "›", v -> showAbout());
+        put(list, aboutGroup, 10);
 
         put(list, sectionLabel("Администрирование"), 26);
         LinearLayout g3 = group();
@@ -1108,6 +1097,99 @@ public class MainActivity extends Activity {
             else if (page == 2) showSettings(false);
             else showAbout();
         }, 240);
+    }
+
+    // ═════════════════════════════════════════════════════════
+    //  ПРОФИЛЬ — отдельная вкладка, как в PWA на iPhone
+    // ═════════════════════════════════════════════════════════
+
+    private void showProfile(boolean animate) {
+        startContent(animate);
+        LinearLayout list = screen();
+        String name = getSharedPreferences("student_profile", MODE_PRIVATE).getString("profile_name", "Ученик");
+        String avatar = getSharedPreferences("student_profile", MODE_PRIVATE).getString("avatar_data", "");
+        list.addView(label("ТВОЙ ПРОФИЛЬ", 10, accent, true), lp(-2, -2));
+        LinearLayout.LayoutParams titleParams = lp(-2, -2); titleParams.topMargin = dp(8);
+        list.addView(display("Мой профиль", 34, white), titleParams);
+        LinearLayout card = group();
+        LinearLayout header = row(); header.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView photo = new ImageView(this);
+        try {
+            byte[] raw = Base64.decode(avatar.isEmpty() ? UNKNOWN_AVATAR_BASE64 : avatar, Base64.DEFAULT);
+            Bitmap bitmap = BitmapFactory.decodeByteArray(raw, 0, raw.length);
+            if (bitmap != null) photo.setImageBitmap(bitmap);
+        } catch (Exception ignored) {}
+        photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        photo.setBackground(oval(surface)); photo.setClipToOutline(true);
+        header.addView(photo, lp(62, 62));
+        LinearLayout identity = column(); identity.setPadding(dp(12), 0, 0, 0);
+        identity.addView(label(name, 19, white, true), lp(-1, -2));
+        identity.addView(label("Профиль виден одноклассникам в чате", 11, muted, false), lp(-1, -2));
+        header.addView(identity, new LinearLayout.LayoutParams(0, -2, 1));
+        card.addView(header, lp(-1, -2)); divider(card);
+        addActionRow(card, "Изменить аватарку", avatarUploadBlocked ? "Загрузка аватарки отключена" : "Выбрать фотографию профиля", "↗", v -> pickAvatarFromProfile());
+        divider(card);
+        addValueRow(card, "Рамка аватарки", "Оформление фотографии", profileFrame.equals("silver") ? "Серебро" : profileFrame.equals("gold") ? "Золото" : profileFrame.equals("neon") ? "Неон" : "Нет");
+        addActionRow(card, "Изменить рамку", "Нет · Серебро · Золото · Неон", "›", v -> chooseProfileFrame());
+        divider(card);
+        addValueRow(card, "Статус", "Короткая подпись в чате", profileStatus.isEmpty() ? "Без статуса" : profileStatus);
+        addActionRow(card, "Изменить статус", "До 48 символов", "›", v -> editProfileStatus());
+        put(list, card, 18);
+        put(list, sectionLabel("Цвет имени в чате"), 18);
+        LinearLayout colors = group(), palette = row();
+        palette.setPadding(dp(10), dp(10), dp(10), dp(10));
+        for (String color : profileColors) {
+            final String chosen = color;
+            View dot = new View(this);
+            GradientDrawable swatch = oval(Color.parseColor(color));
+            if (color.equalsIgnoreCase(profileNameColor)) swatch.setStroke(dp(3), Color.WHITE);
+            dot.setBackground(swatch);
+            LinearLayout.LayoutParams pp = lp(27, 27); pp.rightMargin = dp(8); palette.addView(dot, pp);
+            dot.setOnClickListener(v -> {
+                String id = getSharedPreferences("device_identity", MODE_PRIVATE).getString("device_id", "");
+                SupabaseClient.chatUpdateProfile(id, name, chosen, new SupabaseClient.Callback<org.json.JSONObject>() {
+                    @Override public void onSuccess(org.json.JSONObject value) { profileNameColor = chosen; showProfile(false); }
+                    @Override public void onError(String error) { toastChatError(error); }
+                });
+            });
+        }
+        colors.addView(palette, lp(-1, -2)); put(list, colors, 10);
+        put(list, sectionLabel("Достижения и уровни"), 18);
+        LinearLayout achievements = group();
+        addActionRow(achievements, "Мои достижения", "Прогресс, очки и награды", "🏆", v -> showAchievementsDialog());
+        put(list, achievements, 10);
+    }
+
+    private void pickAvatarFromProfile() {
+        if (avatarUploadBlocked) { toastChatError("Для этого пользователя загрузка аватарки отключена"); return; }
+        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        pick.setType("image/*"); pick.addCategory(Intent.CATEGORY_OPENABLE);
+        startActivityForResult(pick, PICK_CHAT_AVATAR);
+    }
+
+    private void chooseProfileFrame() {
+        String[] labels = {"Нет", "Серебро", "Золото", "Неон"};
+        String[] values = {"none", "silver", "gold", "neon"};
+        new android.app.AlertDialog.Builder(this).setTitle("Рамка аватарки").setItems(labels, (d, which) ->
+            saveProfileStyle(values[which], profileStatus)).show();
+    }
+
+    private void editProfileStatus() {
+        EditText input = new EditText(this);
+        input.setSingleLine(true); input.setText(profileStatus); input.setHint("Например: На уроке");
+        input.setTextColor(white); input.setHintTextColor(muted);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(48)});
+        new android.app.AlertDialog.Builder(this).setTitle("Статус профиля").setView(input)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Сохранить", (d, w) -> saveProfileStyle(profileFrame, input.getText().toString().trim())).show();
+    }
+
+    private void saveProfileStyle(String frame, String status) {
+        String id = getSharedPreferences("device_identity", MODE_PRIVATE).getString("device_id", "");
+        SupabaseClient.chatUpdateProfileStyle(id, frame, status, new SupabaseClient.Callback<org.json.JSONObject>() {
+            @Override public void onSuccess(org.json.JSONObject value) { profileFrame = frame; profileStatus = status; showProfile(false); }
+            @Override public void onError(String error) { toastChatError(error); }
+        });
     }
 
     // ═════════════════════════════════════════════════════════
@@ -1430,7 +1512,7 @@ public class MainActivity extends Activity {
                 @Override public void onSuccess(org.json.JSONObject result) {
                     getSharedPreferences("student_profile", MODE_PRIVATE).edit().putString("avatar_data", avatar).apply();
                     android.widget.Toast.makeText(MainActivity.this, "Аватарка сохранена", android.widget.Toast.LENGTH_SHORT).show();
-                    if (page == 4) showChat(false);
+                    if (page == 2) showChat(false); else if (page == 3) showProfile(false);
                 }
                 @Override public void onError(String error) {
                     android.widget.Toast.makeText(MainActivity.this, "Не удалось сохранить аватарку: " + error, android.widget.Toast.LENGTH_LONG).show();
@@ -1682,7 +1764,7 @@ public class MainActivity extends Activity {
                 avatarUploadBlocked=p.optBoolean("avatar_upload_blocked",false);
                 profileNameColor=p.optString("profile_name_color","#AEC6E5");
                 profileFrame=p.optString("profile_frame","none");profileStatus=p.optString("profile_status","");
-                if(page==2)showSettings(false);
+                if(page==3)showProfile(false);
             }
             @Override public void onError(String e){android.util.Log.w("Profile",e);}
         });
