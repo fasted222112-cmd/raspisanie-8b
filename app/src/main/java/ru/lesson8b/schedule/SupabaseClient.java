@@ -218,6 +218,14 @@ public final class SupabaseClient {
                 new JSONObject().put("p_device_id", deviceId)), callback);
     }
 
+    public static void updateLessonStatus(String pin, String lessonId, boolean cancelled, String replacement, String note, Callback<JSONObject> callback) {
+        run(() -> request("/rest/v1/rpc/admin_update_lesson_status", "POST", null,
+                new JSONObject().put("p_pin", pin).put("p_lesson_id", lessonId)
+                        .put("p_is_cancelled", cancelled)
+                        .put("p_replacement_subject", replacement == null ? JSONObject.NULL : replacement)
+                        .put("p_note", note == null ? JSONObject.NULL : note)), callback);
+    }
+
     public static void fetchDeviceAnalytics(String pin, Callback<JSONObject> callback) {
         run(() -> request("/rest/v1/rpc/admin_device_analytics", "POST", null,
                 new JSONObject().put("p_pin", pin)), callback);
