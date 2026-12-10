@@ -108,7 +108,7 @@ public class MainActivity extends Activity {
             if (android.os.SystemClock.elapsedRealtime() - lastDevicePingElapsed >= 60000L) {
                 registerThisDevice();
             }
-            if (page == 0 && content != null) showHome(false);
+            if (profileReady && page == 0 && content != null) showHome(false);
             handler.postDelayed(this, 30000);
         }
     };
@@ -1901,7 +1901,7 @@ public class MainActivity extends Activity {
                 for(int i=0;i<rows.length();i++)try{org.json.JSONObject r=rows.getJSONObject(i);int d=r.getInt("weekday")-1;if(d>=0&&d<5){while(subjects[d].size()<r.getInt("lesson_number")){subjects[d].add("");starts[d].add("08:00");ends[d].add("08:40");}int n=r.getInt("lesson_number")-1;subjects[d].set(n,r.getString("subject"));starts[d].set(n,r.optString("starts_at","08:00:00").substring(0,5));ends[d].set(n,r.optString("ends_at","08:40:00").substring(0,5));}}catch(Exception ignored){}
                 for(int d=0;d<5;d++){ScheduleData.DAYS[d]=subjects[d].toArray(new String[0]);ScheduleData.START_BY_DAY[d]=starts[d].toArray(new String[0]);ScheduleData.END_BY_DAY[d]=ends[d].toArray(new String[0]);}
                 ScheduleWidgetProvider.refreshAll(MainActivity.this);
-                if(page==0)showHome(false);else if(page==1)showWeek(false);
+                if(profileReady){if(page==0)showHome(false);else if(page==1)showWeek(false);}
             }
             @Override public void onError(String error){}
         });
