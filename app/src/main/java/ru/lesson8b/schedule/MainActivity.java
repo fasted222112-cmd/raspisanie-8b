@@ -1371,8 +1371,21 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != PICK_CHAT_AVATAR || resultCode != RESULT_OK || data == null || data.getData() == null) return;
-        try (java.io.InputStream in = getContentResolver().openInputStream(data.getData())) {
-            Bitmap source = BitmapFactory.decodeStream(in);
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            try (java.io.InputStream boundsIn = getContentResolver().openInputStream(data.getData())) {
+                BitmapFactory.decodeStream(boundsIn, null, bounds);
+            }
+            BitmapFactory.Options decodeOptions = new BitmapFactory.Options();
+            decodeOptions.inSampleSize = 1;
+            while (bounds.outWidth / decodeOptions.inSampleSize > 512 || bounds.outHeight / decodeOptions.inSampleSize > 512) {
+                decodeOptions.inSampleSize *= 2;
+            }
+            Bitmap source;
+            try (java.io.InputStream imageIn = getContentResolver().openInputStream(data.getData())) {
+                source = BitmapFactory.decodeStream(imageIn, null, decodeOptions);
+            }
             if (source == null) throw new IllegalArgumentException("Не удалось открыть изображение");
             Bitmap scaled = Bitmap.createScaledBitmap(source, 128, 128, true);
             java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
