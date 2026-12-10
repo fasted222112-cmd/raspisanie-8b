@@ -122,12 +122,12 @@ public final class SupabaseClient {
     }
 
     public static void chatSendMessage(String deviceId, String message, Callback<JSONObject> callback) {
-        run(() -> request("/rest/v1/rpc/chat_send_message", "POST", null,
-                new JSONObject().put("p_device_id", deviceId).put("p_message", message)), callback);
+        run(() -> request("/rest/v1/rpc/chat_send_message_v2", "POST", null,
+                new JSONObject().put("p_device_id", deviceId).put("p_message", message).put("p_reply_to_id", JSONObject.NULL)), callback);
     }
 
     public static void chatFetchMessages(String deviceId, long afterId, Callback<JSONArray> callback) {
-        run(() -> request("/rest/v1/rpc/chat_fetch_messages", "POST", null,
+        run(() -> request("/rest/v1/rpc/chat_fetch_messages_v2", "POST", null,
                 new JSONObject().put("p_device_id", deviceId).put("p_after_id", afterId)),
                 new Callback<JSONObject>() {
             @Override public void onSuccess(JSONObject value) {
@@ -146,6 +146,81 @@ public final class SupabaseClient {
             }
             @Override public void onError(String message) { callback.onError(message); }
         });
+    }
+
+    public static void chatSendReply(String deviceId, String message, long replyToId, Callback<JSONObject> callback) {
+        run(() -> request("/rest/v1/rpc/chat_send_message_v2", "POST", null,
+                new JSONObject().put("p_device_id", deviceId).put("p_message", message)
+                        .put("p_reply_to_id", replyToId > 0 ? replyToId : JSONObject.NULL)), callback);
+    }
+
+    public static void chatToggleReaction(String deviceId, long messageId, String reaction, Callback<JSONObject> callback) {
+        run(() -> request("/rest/v1/rpc/chat_toggle_reaction", "POST", null,
+                new JSONObject().put("p_device_id", deviceId).put("p_message_id", messageId)
+                        .put("p_reaction", reaction)), callback);
+    }
+
+    public static void chatEditMessage(String deviceId, long messageId, String message, Callback<JSONObject> callback) {
+        run(() -> request("/rest/v1/rpc/chat_edit_message", "POST", null,
+                new JSONObject().put("p_device_id", deviceId).put("p_message_id", messageId)
+                        .put("p_message", message)), callback);
+    }
+
+    public static void chatDeleteMessage(String deviceId, long messageId, Callback<JSONObject> callback) {
+        run(() -> request("/rest/v1/rpc/chat_delete_message", "POST", null,
+                new JSONObject().put("p_device_id", deviceId).put("p_message_id", messageId)), callback);
+    }
+
+    public static void chatPinMessage(String pin, long messageId, boolean pinned, Callback<JSONObject> callback) {
+        run(() -> request("/rest/v1/rpc/admin_pin_chat_message", "POST", null,
+                new JSONObject().put("p_pin", pin).put("p_message_id", messageId)
+                        .put("p_pinned", pinned)), callback);
+    }
+
+    public static void updateProfileStyle(String deviceId, String frame, String status, Callback<JSONObject> callback) {
+        run(() -> request("/rest/v1/rpc/chat_update_profile_style", "POST", null,
+                new JSONObject().put("p_device_id", deviceId).put("p_frame", frame)
+                        .put("p_status", status)), callback);
+    }
+
+    public static void fetchProfile(String deviceId, Callback<JSONObject> callback) {
+        run(() -> request("/rest/v1/rpc/device_get_profile", "POST", null,
+                new JSONObject().put("p_device_id", deviceId)), callback);
+    }
+
+    public static void fetchAchievements(String deviceId, Callback<JSONArray> callback) {
+        run(() -> request("/rest/v1/rpc/device_get_achievements", "POST", null,
+                new JSONObject().put("p_device_id", deviceId)), new Callback<JSONObject>() {
+            @Override public void onSuccess(JSONObject value) {
+                callback.onSuccess(value.optJSONArray("data") == null ? new JSONArray() : value.optJSONArray("data"));
+            }
+            @Override public void onError(String message) { callback.onError(message); }
+        });
+    }
+
+    public static void fetchNotificationsV2(String deviceId, Callback<JSONArray> callback) {
+        run(() -> request("/rest/v1/rpc/device_fetch_notifications_v2", "POST", null,
+                new JSONObject().put("p_device_id", deviceId)), new Callback<JSONObject>() {
+            @Override public void onSuccess(JSONObject value) {
+                callback.onSuccess(value.optJSONArray("data") == null ? new JSONArray() : value.optJSONArray("data"));
+            }
+            @Override public void onError(String message) { callback.onError(message); }
+        });
+    }
+
+    public static void markNotificationRead(String deviceId, long notificationId, Callback<JSONObject> callback) {
+        run(() -> request("/rest/v1/rpc/device_mark_notification_read", "POST", null,
+                new JSONObject().put("p_device_id", deviceId).put("p_notification_id", notificationId)), callback);
+    }
+
+    public static void markAllNotificationsRead(String deviceId, Callback<JSONObject> callback) {
+        run(() -> request("/rest/v1/rpc/device_mark_all_notifications_read", "POST", null,
+                new JSONObject().put("p_device_id", deviceId)), callback);
+    }
+
+    public static void fetchDeviceAnalytics(String pin, Callback<JSONObject> callback) {
+        run(() -> request("/rest/v1/rpc/admin_device_analytics", "POST", null,
+                new JSONObject().put("p_pin", pin)), callback);
     }
 
     public static void setChatRole(String pin, String deviceId, String role, Callback<JSONObject> callback) {
