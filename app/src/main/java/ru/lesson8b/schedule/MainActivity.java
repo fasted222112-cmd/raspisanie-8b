@@ -67,6 +67,14 @@ public class MainActivity extends Activity {
     private android.widget.ScrollView chatScroll;
     private EditText chatComposer;
     private static final int PICK_CHAT_AVATAR = 7402;
+    private long replyToMessageId = 0L;
+    private boolean avatarUploadBlocked = false;
+    private String profileNameColor = "#AEC6E5";
+    private String profileFrame = "none";
+    private String profileStatus = "";
+    private String chatAdminPin = "";
+    private org.json.JSONArray achievementRows = new org.json.JSONArray();
+    private final String[] profileColors = {"#59E6B2","#7B8CFF","#FF75B5","#FF8872","#FFC15E","#8EE0C1","#39C58A","#38C7C7","#6675ED","#AEC6E5"};
     private final Runnable chatTicker = new Runnable() {
         @Override public void run() {
             if (page == 4 && profileReady) fetchChatMessages(false);
@@ -890,6 +898,19 @@ public class MainActivity extends Activity {
         });
         put(list, g1, 10);
 
+        put(list, sectionLabel("Профиль и достижения"), 26);
+        LinearLayout profileGroup = group();
+        addValueRow(profileGroup, "Цвет имени", "Как тебя видят в чате", profileNameColor);
+        LinearLayout nameColors = row(); nameColors.setPadding(dp(10),dp(8),dp(10),dp(8));
+        for(String color:profileColors){final String chosen=color;View dot=new View(this);GradientDrawable swatch=oval(Color.parseColor(color));if(color.equalsIgnoreCase(profileNameColor))swatch.setStroke(dp(3),Color.WHITE);dot.setBackground(swatch);LinearLayout.LayoutParams p=lp(25,25);p.rightMargin=dp(7);nameColors.addView(dot,p);
+            dot.setOnClickListener(v->{String id=getSharedPreferences("device_identity",MODE_PRIVATE).getString("device_id","");String name=getSharedPreferences("student_profile",MODE_PRIVATE).getString("profile_name","");SupabaseClient.chatUpdateProfile(id,name,chosen,new SupabaseClient.Callback<org.json.JSONObject>(){
+                @Override public void onSuccess(org.json.JSONObject value){profileNameColor=chosen;showSettings(false);}
+                @Override public void onError(String error){toastChatError(error);}
+            });});}
+        profileGroup.addView(nameColors,lp(-1,-2));divider(profileGroup);
+        addActionRow(profileGroup,"Достижения и уровни","Прогресс, очки и награды","🏆",v->showAchievementsDialog());
+        put(list,profileGroup,10);
+
         put(list, sectionLabel("Приложение"), 26);
         LinearLayout g2 = group();
         addValueRow(g2, "Версия", "Расписание 8Б", versionName());
@@ -1298,9 +1319,10 @@ public class MainActivity extends Activity {
         String deviceId = getSharedPreferences("device_identity", MODE_PRIVATE).getString("device_id", "");
         if (!deviceId.isEmpty()) SupabaseClient.chatSetProfile(deviceId, name, avatar,
                 new SupabaseClient.Callback<org.json.JSONObject>() {
-            @Override public void onSuccess(org.json.JSONObject result) {}
+            @Override public void onSuccess(org.json.JSONObject result) { loadProfileExtras(); }
             @Override public void onError(String error) {
                 android.util.Log.w("StudentProfile", "Не удалось синхронизировать профиль: " + error);
+                loadProfileExtras();
             }
         });
     }
@@ -1356,6 +1378,7 @@ public class MainActivity extends Activity {
     }
 
     private void showAvatarPrompt() {
+        if (avatarUploadBlocked) { page = 0; updateNav(); showHome(false); return; }
         new android.app.AlertDialog.Builder(this)
                 .setTitle("Добавить аватарку?")
                 .setMessage("Можешь выбрать фотографию профиля или пропустить этот шаг.")
@@ -1375,6 +1398,7 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != PICK_CHAT_AVATAR || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        if (avatarUploadBlocked) { android.widget.Toast.makeText(this, "Для этого пользователя загрузка аватарки отключена", android.widget.Toast.LENGTH_LONG).show(); return; }
         try {
             BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
@@ -1445,6 +1469,19 @@ public class MainActivity extends Activity {
         list.addView(chatScroll, messagesParams);
         chatScroll.setBackground(glassDrawable(24, surface));
 
+        if (replyToMessageId > 0) {
+            LinearLayout replyBar = row();
+            replyBar.setPadding(dp(12), dp(8), dp(12), dp(8));
+            replyBar.setBackground(glassDrawable(14, mix(surface, accent, .18f)));
+            replyBar.addView(label("↪ Ответ на сообщение #" + replyToMessageId, 11, white, true),
+                    new LinearLayout.LayoutParams(0, -2, 1));
+            TextView cancelReply = label("×", 20, accent, true);
+            cancelReply.setGravity(Gravity.CENTER);
+            replyBar.addView(cancelReply, lp(32, 30));
+            cancelReply.setOnClickListener(v -> { replyToMessageId = 0L; showChat(false); });
+            LinearLayout.LayoutParams replyParams = lp(-1, -2); replyParams.topMargin = dp(10);
+            list.addView(replyBar, replyParams);
+        }
         LinearLayout composer = row();
         composer.setPadding(dp(8), dp(7), dp(8), dp(7));
         composer.setBackground(glassDrawable(22, surface));
@@ -1485,12 +1522,13 @@ public class MainActivity extends Activity {
         }
         String deviceId = getSharedPreferences("device_identity", MODE_PRIVATE).getString("device_id", "");
         chatComposer.setEnabled(false);
-        SupabaseClient.chatSendMessage(deviceId, message, new SupabaseClient.Callback<org.json.JSONObject>() {
+        SupabaseClient.chatSendMessageV2(deviceId, message, replyToMessageId, new SupabaseClient.Callback<org.json.JSONObject>() {
             @Override public void onSuccess(org.json.JSONObject result) {
                 if (chatComposer == null) return;
                 chatComposer.setText("");
                 chatComposer.setEnabled(true);
-                fetchChatMessages(false);
+                replyToMessageId = 0L;
+                fetchChatMessages(true);
             }
             @Override public void onError(String error) {
                 if (chatComposer != null) chatComposer.setEnabled(true);
@@ -1505,7 +1543,7 @@ public class MainActivity extends Activity {
         if (deviceId.isEmpty()) return;
         chatFetchInProgress = true;
         long cursor = initial ? 0L : chatLastId;
-        SupabaseClient.chatFetchMessages(deviceId, cursor, new SupabaseClient.Callback<org.json.JSONArray>() {
+        SupabaseClient.chatFetchMessagesV2(deviceId, cursor, new SupabaseClient.Callback<org.json.JSONArray>() {
             @Override public void onSuccess(org.json.JSONArray rows) {
                 chatFetchInProgress = false;
                 if (isFinishing() || page != 4 || chatMessages == null) return;
@@ -1541,61 +1579,136 @@ public class MainActivity extends Activity {
     }
 
     private void addChatMessage(org.json.JSONObject item) {
-        LinearLayout messageRow = row();
-        messageRow.setGravity(Gravity.TOP);
+        LinearLayout messageRow = row(); messageRow.setGravity(Gravity.TOP);
         String avatar = item.optString("avatar_data", "");
-        if (!avatar.isEmpty()) {
-            try {
-                byte[] raw = Base64.decode(avatar, Base64.DEFAULT);
-                Bitmap bitmap = BitmapFactory.decodeByteArray(raw, 0, raw.length);
-                ImageView image = new ImageView(this);
-                image.setImageBitmap(bitmap);
-                image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                GradientDrawable circle = oval(Color.WHITE);
-                image.setBackground(circle);
-                image.setClipToOutline(true);
-                messageRow.addView(image, lp(34, 34));
-            } catch (Exception ignored) {}
-        } else {
-            try {
-                byte[] raw = Base64.decode(UNKNOWN_AVATAR_BASE64, Base64.DEFAULT);
-                Bitmap bitmap = BitmapFactory.decodeByteArray(raw, 0, raw.length);
-                ImageView avatarFallback = new ImageView(this);
-                avatarFallback.setImageBitmap(bitmap);
-                avatarFallback.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                avatarFallback.setBackground(oval(Color.WHITE));
-                avatarFallback.setClipToOutline(true);
-                messageRow.addView(avatarFallback, lp(34, 34));
-            } catch (Exception ignored) {
-                TextView avatarFallback = label("?", 14, accent, true);
-                avatarFallback.setGravity(Gravity.CENTER);
-                avatarFallback.setBackground(oval(alpha(accent, 38)));
-                messageRow.addView(avatarFallback, lp(34, 34));
+        ImageView avatarView = new ImageView(this);
+        try {
+            byte[] raw = Base64.decode(avatar.isEmpty() ? UNKNOWN_AVATAR_BASE64 : avatar, Base64.DEFAULT);
+            Bitmap bitmap = BitmapFactory.decodeByteArray(raw, 0, raw.length);
+            if (bitmap != null) avatarView.setImageBitmap(bitmap);
+        } catch (Exception ignored) {}
+        avatarView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        avatarView.setBackground(oval(Color.WHITE)); avatarView.setClipToOutline(true);
+        messageRow.addView(avatarView, lp(36, 36));
+
+        LinearLayout bubble = column(); bubble.setPadding(dp(12), dp(10), dp(12), dp(10));
+        bubble.setBackground(glassDrawable(18, item.optBoolean("is_pinned", false)
+                ? mix(surface, Color.rgb(232,180,93), .18f) : Color.rgb(31,40,56)));
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, -2, 1); bp.leftMargin = dp(9);
+        int nameColor; try { nameColor=Color.parseColor(item.optString("profile_name_color","#AEC6E5")); } catch(Exception e){nameColor=accent;}
+        String author=item.optString("profile_name","Ученик")+(item.optBoolean("is_pinned",false)?"  📌":"");
+        bubble.addView(label(author,12,nameColor,true));
+        String status=item.optString("profile_status","");
+        if(!status.isEmpty()) { TextView st=label(status,10,muted,false); LinearLayout.LayoutParams sp=lp(-1,-2);sp.topMargin=dp(3);bubble.addView(st,sp); }
+        long replyId=item.optLong("reply_to_id",0L);
+        if(replyId>0){TextView rp=label("↪ "+item.optString("reply_preview","Ответ на сообщение"),10,muted,false);rp.setPadding(dp(8),dp(6),dp(8),dp(6));rp.setBackground(glassDrawable(9,alpha(accent,25)));LinearLayout.LayoutParams rpp=lp(-1,-2);rpp.topMargin=dp(6);bubble.addView(rp,rpp);}
+        TextView body=label(item.optString("message",""),14,white,false);body.setMaxWidth(getResources().getDisplayMetrics().widthPixels-dp(115));body.setSingleLine(false);
+        LinearLayout.LayoutParams bodyP=lp(-1,-2);bodyP.topMargin=dp(6);bubble.addView(body,bodyP);
+        String time=item.optString("created_at","");if(time.length()>=16)time=time.substring(11,16);
+        if(!item.isNull("edited_at")&&!item.optString("edited_at","").isEmpty())time+=" · изменено";
+        TextView ts=label(time,9,muted,false);ts.setGravity(Gravity.RIGHT);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(5);bubble.addView(ts,tp);
+
+        org.json.JSONArray reactions=item.optJSONArray("reactions");LinearLayout rr=row();
+        String[] emojis={"👍","❤️","😂","🔥","👏","😮"};
+        for(String emoji:emojis){int count=0;boolean mine=false;if(reactions!=null)for(int i=0;i<reactions.length();i++){org.json.JSONObject r=reactions.optJSONObject(i);if(r!=null&&emoji.equals(r.optString("reaction"))){count=r.optInt("count",0);mine=r.optBoolean("mine",false);break;}}
+            final long mid=item.optLong("id",0L);TextView react=label(emoji+(count>0?" "+count:""),10,mine?accent:muted,mine);react.setPadding(dp(6),dp(5),dp(6),dp(5));react.setBackground(glassDrawable(10,mine?alpha(accent,45):alpha(white,12)));LinearLayout.LayoutParams rp=lp(-2,-2);rp.rightMargin=dp(4);rr.addView(react,rp);react.setOnClickListener(v->toggleChatReaction(mid,emoji));}
+        LinearLayout.LayoutParams rlp=lp(-1,-2);rlp.topMargin=dp(7);bubble.addView(rr,rlp);
+
+        LinearLayout actions=row();
+        addChatAction(actions,"Ответить",()->{replyToMessageId=item.optLong("id",0L);showChat(false);if(chatComposer!=null)chatComposer.requestFocus();});
+        String ownId=getSharedPreferences("device_identity",MODE_PRIVATE).getString("device_id","");
+        boolean mine=item.optString("device_id","").equals(ownId);
+        boolean deleted=!item.isNull("deleted_at")&&!item.optString("deleted_at","").isEmpty();
+        if(mine&&!deleted){addChatAction(actions,"Изменить",()->editChatMessage(item));addChatAction(actions,"Удалить",()->deleteChatMessage(item.optLong("id",0L)));}
+        addChatAction(actions,item.optBoolean("is_pinned",false)?"Открепить":"Закрепить",()->pinChatMessage(item.optLong("id",0L),item.optBoolean("is_pinned",false)));
+        LinearLayout.LayoutParams ap=lp(-1,-2);ap.topMargin=dp(7);bubble.addView(actions,ap);
+        messageRow.addView(bubble,bp);LinearLayout.LayoutParams rowP=lp(-1,-2);rowP.topMargin=dp(8);chatMessages.addView(messageRow,rowP);
+    }
+
+    private void addChatAction(LinearLayout parent,String title,Runnable action){
+        TextView b=label(title,10,muted,true);b.setPadding(dp(7),dp(6),dp(7),dp(6));b.setBackground(glassDrawable(9,alpha(white,15)));
+        LinearLayout.LayoutParams p=lp(-2,-2);p.rightMargin=dp(5);parent.addView(b,p);b.setOnClickListener(v->action.run());
+    }
+    private void toggleChatReaction(long id,String reaction){
+        String deviceId=getSharedPreferences("device_identity",MODE_PRIVATE).getString("device_id","");
+        SupabaseClient.chatToggleReaction(deviceId,id,reaction,new SupabaseClient.Callback<org.json.JSONObject>(){
+            @Override public void onSuccess(org.json.JSONObject v){fetchChatMessages(true);}
+            @Override public void onError(String e){toastChatError(e);}
+        });
+    }
+    private void editChatMessage(org.json.JSONObject item){
+        EditText input=new EditText(this);input.setText(item.optString("message",""));input.setTextColor(white);input.setHintTextColor(muted);
+        new android.app.AlertDialog.Builder(this).setTitle("Изменить сообщение").setView(input).setNegativeButton("Отмена",null)
+            .setPositiveButton("Сохранить",(d,w)->{String value=input.getText().toString().trim();if(value.isEmpty()||value.length()>500){toastChatError("От 1 до 500 символов");return;}
+                String id=getSharedPreferences("device_identity",MODE_PRIVATE).getString("device_id","");
+                SupabaseClient.chatEditMessage(id,item.optLong("id",0L),value,new SupabaseClient.Callback<org.json.JSONObject>(){
+                    @Override public void onSuccess(org.json.JSONObject v){fetchChatMessages(true);}
+                    @Override public void onError(String e){toastChatError(e);}
+                });}).show();
+    }
+    private void deleteChatMessage(long messageId){
+        new android.app.AlertDialog.Builder(this).setTitle("Удалить сообщение?").setMessage("Сообщение будет заменено отметкой об удалении.")
+            .setNegativeButton("Отмена",null).setPositiveButton("Удалить",(d,w)->{
+                String id=getSharedPreferences("device_identity",MODE_PRIVATE).getString("device_id","");
+                SupabaseClient.chatDeleteMessage(id,messageId,new SupabaseClient.Callback<org.json.JSONObject>(){
+                    @Override public void onSuccess(org.json.JSONObject v){fetchChatMessages(true);}
+                    @Override public void onError(String e){toastChatError(e);}
+                });}).show();
+    }
+    private void pinChatMessage(long messageId,boolean currentlyPinned){
+        if(chatAdminPin.isEmpty()){
+            EditText pin=new EditText(this);pin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+            new android.app.AlertDialog.Builder(this).setTitle("PIN администратора").setView(pin).setNegativeButton("Отмена",null)
+                .setPositiveButton("Продолжить",(d,w)->{String value=pin.getText().toString();SupabaseClient.validateAdminPin(value,new SupabaseClient.Callback<Boolean>(){
+                    @Override public void onSuccess(Boolean valid){if(!Boolean.TRUE.equals(valid)){toastChatError("Неверный PIN");return;}chatAdminPin=value;getSharedPreferences("chat_admin",MODE_PRIVATE).edit().putString("pin",value).apply();applyChatPin(messageId,!currentlyPinned);}
+                    @Override public void onError(String e){toastChatError(e);}
+                });}).show();
+        }else applyChatPin(messageId,!currentlyPinned);
+    }
+    private void applyChatPin(long id,boolean pinned){
+        SupabaseClient.adminPinChatMessage(chatAdminPin,id,pinned,new SupabaseClient.Callback<org.json.JSONObject>(){
+            @Override public void onSuccess(org.json.JSONObject v){fetchChatMessages(true);}
+            @Override public void onError(String e){chatAdminPin="";getSharedPreferences("chat_admin",MODE_PRIVATE).edit().remove("pin").apply();toastChatError(e);}
+        });
+    }
+    private void toastChatError(String error){android.widget.Toast.makeText(this,error,android.widget.Toast.LENGTH_LONG).show();}
+
+    private void loadProfileExtras(){
+        String id=getSharedPreferences("device_identity",MODE_PRIVATE).getString("device_id","");
+        if(id.isEmpty())return;
+        chatAdminPin=getSharedPreferences("chat_admin",MODE_PRIVATE).getString("pin","");
+        SupabaseClient.deviceGetProfile(id,new SupabaseClient.Callback<org.json.JSONObject>(){
+            @Override public void onSuccess(org.json.JSONObject p){
+                avatarUploadBlocked=p.optBoolean("avatar_upload_blocked",false);
+                profileNameColor=p.optString("profile_name_color","#AEC6E5");
+                profileFrame=p.optString("profile_frame","none");profileStatus=p.optString("profile_status","");
+                if(page==3)showSettings(false);
             }
-        }
-        LinearLayout bubble = column();
-        bubble.setPadding(dp(12), dp(9), dp(12), dp(9));
-        bubble.setBackground(glassDrawable(18, Color.rgb(31, 40, 56)));
-        LinearLayout.LayoutParams bubbleParams = new LinearLayout.LayoutParams(0, -2, 1);
-        bubbleParams.leftMargin = dp(9);
-        bubble.addView(label(item.optString("profile_name", "Ученик"), 12, accent, true));
-        TextView body = label(item.optString("message", ""), 14, white, false);
-        body.setMaxWidth(getResources().getDisplayMetrics().widthPixels - dp(115));
-        body.setSingleLine(false);
-        LinearLayout.LayoutParams bodyParams = lp(-1, -2);
-        bodyParams.topMargin = dp(5);
-        bubble.addView(body, bodyParams);
-        String time = item.optString("created_at", "");
-        if (time.length() >= 16) time = time.substring(11, 16);
-        TextView timestamp = label(time, 9, muted, false);
-        timestamp.setGravity(Gravity.RIGHT);
-        LinearLayout.LayoutParams timeParams = lp(-1, -2);
-        timeParams.topMargin = dp(5);
-        bubble.addView(timestamp, timeParams);
-        messageRow.addView(bubble, bubbleParams);
-        LinearLayout.LayoutParams rowParams = lp(-1, -2);
-        rowParams.topMargin = dp(8);
-        chatMessages.addView(messageRow, rowParams);
+            @Override public void onError(String e){android.util.Log.w("Profile",e);}
+        });
+        SupabaseClient.deviceGetAchievements(id,new SupabaseClient.Callback<org.json.JSONArray>(){
+            @Override public void onSuccess(org.json.JSONArray rows){achievementRows=rows;}
+            @Override public void onError(String e){achievementRows=new org.json.JSONArray();}
+        });
+    }
+    private void showAchievementsDialog(){
+        String id=getSharedPreferences("device_identity",MODE_PRIVATE).getString("device_id","");
+        SupabaseClient.deviceGetAchievements(id,new SupabaseClient.Callback<org.json.JSONArray>(){
+            @Override public void onSuccess(org.json.JSONArray rows){
+                achievementRows=rows;int points=0,earned=0;
+                for(int i=0;i<rows.length();i++){org.json.JSONObject a=rows.optJSONObject(i);if(a!=null&&a.optBoolean("earned",false)){points+=a.optInt("points",0);earned++;}}
+                int level=1+points/10;LinearLayout list=column();list.setPadding(dp(16),dp(10),dp(16),dp(10));
+                list.addView(label("Уровень "+level+" · "+points+" очков · "+earned+" достижений",16,accent,true),lp(-1,-2));
+                for(int i=0;i<rows.length();i++){org.json.JSONObject a=rows.optJSONObject(i);if(a==null)continue;LinearLayout item=row();item.setPadding(0,dp(10),0,dp(10));
+                    item.addView(label(a.optString("icon","★"),22,white,true),lp(40,40));LinearLayout txt=column();
+                    txt.addView(label(a.optString("title","Достижение"),14,white,true));txt.addView(label(a.optString("description",""),11,muted,false),lp(-1,-2));
+                    txt.addView(label(a.optBoolean("earned",false)?"Получено":"Прогресс: "+a.optInt("progress",0)+"/"+a.optInt("target",1),10,accent,false),lp(-1,-2));
+                    item.addView(txt,new LinearLayout.LayoutParams(0,-2,1));list.addView(item,lp(-1,-2));}
+                ScrollView scroll=new ScrollView(MainActivity.this);scroll.addView(list);
+                new android.app.AlertDialog.Builder(MainActivity.this).setTitle("Достижения и уровни").setView(scroll).setPositiveButton("Закрыть",null).show();
+            }
+            @Override public void onError(String e){toastChatError(e);}
+        });
     }
 
     private void syncScheduleFromCloud(){
