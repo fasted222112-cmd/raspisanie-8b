@@ -657,7 +657,8 @@ public class AdminActivity extends Activity {
                 if(found==null)continue;
                 final JSONObject lesson=found;final int num=j;
                 LinearLayout item=col();item.setPadding(dp(13),dp(11),dp(13),dp(11));item.setBackground(shape(Color.rgb(27,35,49)));
-                item.addView(text(j+". "+found.optString("subject"),14,white,true));
+                String displaySubject=found.optString("replacement_subject","").isEmpty()?found.optString("subject"):found.optString("replacement_subject");
+                item.addView(text(j+". "+(found.optBoolean("is_cancelled")?"ОТМЕНЁН · ":"")+displaySubject,14,found.optBoolean("is_cancelled")?muted:white,true));
                 TextView time=text(found.optString("starts_at")+" — "+found.optString("ends_at"),11,muted,false);LinearLayout.LayoutParams tm=new LinearLayout.LayoutParams(-1,-2);tm.topMargin=dp(4);item.addView(time,tm);
                 item.setOnClickListener(v->editLesson(dayNo,num,lesson));
                 LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(-1,-2);ip.topMargin=dp(7);list.addView(item,ip);
@@ -670,13 +671,21 @@ public class AdminActivity extends Activity {
         EditText subject=new EditText(this);subject.setSingleLine(true);subject.setHint("Предмет");subject.setText(lesson.optString("subject"));
         EditText start=new EditText(this);start.setSingleLine(true);start.setHint("Начало, ЧЧ:ММ");start.setText(lesson.optString("starts_at").substring(0,5));
         EditText end=new EditText(this);end.setSingleLine(true);end.setHint("Конец, ЧЧ:ММ");end.setText(lesson.optString("ends_at").substring(0,5));
-        form.addView(subject);form.addView(start);form.addView(end);
+        android.widget.CheckBox cancelled=new android.widget.CheckBox(this);cancelled.setText("Отменить урок");cancelled.setTextColor(white);cancelled.setChecked(lesson.optBoolean("is_cancelled",false));
+        EditText replacement=new EditText(this);replacement.setSingleLine(true);replacement.setHint("Новый предмет (необязательно)");replacement.setText(lesson.optString("replacement_subject",""));
+        EditText note=new EditText(this);note.setSingleLine(true);note.setHint("Примечание (необязательно)");note.setText(lesson.optString("schedule_note",""));
+        form.addView(subject);form.addView(start);form.addView(end);form.addView(cancelled);form.addView(replacement);form.addView(note);
         new AlertDialog.Builder(this).setTitle(dayName(day)+" · урок "+number).setView(form)
             .setPositiveButton("Сохранить",(d,w)->{
                 String s=subject.getText().toString().trim(),a=start.getText().toString().trim(),b=end.getText().toString().trim();
                 if(s.isEmpty()||!a.matches("\\d{2}:\\d{2}")||!b.matches("\\d{2}:\\d{2}")){toast("Проверь предмет и время");return;}
                 SupabaseClient.updateAdminLesson(adminPin,day,number,s,a,b,new SupabaseClient.Callback<JSONObject>(){
-                    @Override public void onSuccess(JSONObject result){toast("Изменение сохранено");loadSchedule();}
+                    @Override public void onSuccess(JSONObject result){
+                        SupabaseClient.updateLessonStatus(adminPin,lesson.optString("id"),cancelled.isChecked(),replacement.getText().toString().trim(),note.getText().toString().trim(),new SupabaseClient.Callback<JSONObject>(){
+                            @Override public void onSuccess(JSONObject status){toast("Расписание обновлено");loadSchedule();}
+                            @Override public void onError(String error){toast("Не удалось сохранить статус: "+error);}
+                        });
+                    }
                     @Override public void onError(String error){toast("Не удалось сохранить: "+error);}
                 });
             }).setNegativeButton("Отмена",null).show();
