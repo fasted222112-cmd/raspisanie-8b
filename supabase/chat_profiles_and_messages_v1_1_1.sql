@@ -38,8 +38,8 @@ language plpgsql security definer set search_path=public,pg_temp as $$
 begin
  if not exists(select 1 from public.app_devices where app_devices.device_id=p_device_id) then raise exception 'Устройство не зарегистрировано'; end if;
  return query select q.id,q.device_id,q.message,q.created_at,q.profile_name,q.avatar_data,q.is_chat_admin from
- (select cm.id,cm.device_id,cm.message,cm.created_at,coalesce(d.profile_name,'Ученик') profile_name,d.avatar_data,d.is_chat_admin
-  from public.chat_messages cm join public.app_devices d on d.device_id=cm.device_id
+ (select cm.id,cm.device_id,cm.message,cm.created_at,coalesce(d.profile_name,'Ученик') profile_name,d.avatar_data,coalesce(d.is_chat_admin,false) is_chat_admin
+  from public.chat_messages cm left join public.app_devices d on d.device_id=cm.device_id
   where (coalesce(p_after_id,0)=0 or cm.id>p_after_id) order by cm.id desc
   limit case when coalesce(p_after_id,0)=0 then 50 else 100 end) q order by q.id asc;
 end; $$;
@@ -50,8 +50,8 @@ language plpgsql security definer set search_path=public,pg_temp as $$
 begin
  if not exists(select 1 from public.app_devices where app_devices.device_id=p_device_id) then raise exception 'Устройство не зарегистрировано'; end if;
  return query select q.id,q.device_id,q.message,q.created_at,q.profile_name,q.avatar_data,q.is_chat_admin from
- (select cm.id,cm.device_id,cm.message,cm.created_at,coalesce(d.profile_name,'Ученик') profile_name,d.avatar_data,d.is_chat_admin
-  from public.chat_messages cm join public.app_devices d on d.device_id=cm.device_id
+ (select cm.id,cm.device_id,cm.message,cm.created_at,coalesce(d.profile_name,'Ученик') profile_name,d.avatar_data,coalesce(d.is_chat_admin,false) is_chat_admin
+  from public.chat_messages cm left join public.app_devices d on d.device_id=cm.device_id
   where cm.id<p_before_id order by cm.id desc limit 50) q order by q.id asc;
 end; $$;
 
@@ -77,3 +77,39 @@ grant execute on function public.chat_fetch_messages(uuid,bigint) to anon,authen
 grant execute on function public.chat_fetch_older_messages(uuid,bigint) to anon,authenticated;
 grant execute on function public.admin_set_chat_admin(text,uuid,boolean) to anon,authenticated;
 notify pgrst,'reload schema';
+
+-- Make the chat log append-only and keep rendering it if a device record is removed.
+create or replace function public.prevent_chat_message_deletion()
+returns trigger language plpgsql set search_path=public,pg_temp as $$
+begin
+  raise exception 'Сообщения чата нельзя удалять';
+end;
+$$;
+drop trigger if exists chat_messages_no_delete on public.chat_messages;
+create trigger chat_messages_no_delete
+before delete on public.chat_messages
+for each row execute function public.prevent_chat_message_deletion();
+
+create or replace function public.chat_fetch_messages(p_device_id uuid,p_after_id bigint default 0)
+returns table(id bigint,device_id uuid,message text,created_at timestamptz,profile_name text,avatar_data text,is_chat_admin boolean)
+language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+ if not exists(select 1 from public.app_devices where app_devices.device_id=p_device_id) then raise exception 'Устройство не зарегистрировано'; end if;
+ return query select q.id,q.device_id,q.message,q.created_at,q.profile_name,q.avatar_data,q.is_chat_admin from
+ (select cm.id,cm.device_id,cm.message,cm.created_at,coalesce(d.profile_name,'Ученик') profile_name,d.avatar_data,coalesce(d.is_chat_admin,false) is_chat_admin
+  from public.chat_messages cm left join public.app_devices d on d.device_id=cm.device_id
+  where (coalesce(p_after_id,0)=0 or cm.id>p_after_id) order by cm.id desc
+  limit case when coalesce(p_after_id,0)=0 then 50 else 100 end) q order by q.id asc;
+end; $$;
+
+create or replace function public.chat_fetch_older_messages(p_device_id uuid,p_before_id bigint)
+returns table(id bigint,device_id uuid,message text,created_at timestamptz,profile_name text,avatar_data text,is_chat_admin boolean)
+language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+ if not exists(select 1 from public.app_devices where app_devices.device_id=p_device_id) then raise exception 'Устройство не зарегистрировано'; end if;
+ return query select q.id,q.device_id,q.message,q.created_at,q.profile_name,q.avatar_data,q.is_chat_admin from
+ (select cm.id,cm.device_id,cm.message,cm.created_at,coalesce(d.profile_name,'Ученик') profile_name,d.avatar_data,coalesce(d.is_chat_admin,false) is_chat_admin
+  from public.chat_messages cm left join public.app_devices d on d.device_id=cm.device_id
+  where cm.id<p_before_id order by cm.id desc limit 50) q order by q.id asc;
+end; $$;
+
