@@ -247,6 +247,17 @@ public class AdminActivity extends Activity {
         dialog.show();
     }
 
+    private boolean isDeviceRecentlySeen(String value) {
+        if (value == null || value.trim().isEmpty()) return false;
+        try {
+            long seen = java.time.Instant.parse(value).toEpochMilli();
+            long age = System.currentTimeMillis() - seen;
+            return age >= -60000L && age <= 120000L;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     private void showDevices() {
         if (!authorized) return;
         body.removeAllViews();
@@ -271,13 +282,16 @@ public class AdminActivity extends Activity {
                     String id=d.optString("device_id");
                     String name=d.optString("device_name","Android");
                     boolean banned=d.optBoolean("is_banned",false);
+                    boolean active=isDeviceRecentlySeen(d.optString("last_seen",""));
                     LinearLayout item=col(); item.setPadding(dp(13),dp(12),dp(13),dp(12));
                     item.setBackground(shape(Color.rgb(27,35,49)));
                     item.addView(text(name,15,white,true));
                     item.addView(text("Последняя активность: "+d.optString("last_seen","—"),11,muted,false));
                     String searchable = (name+" "+d.optString("model","")+" "+d.optString("app_version","")).toLowerCase(Locale.ROOT);
                     item.setTag(searchable);
-                    item.addView(text("Версия: "+d.optString("app_version","—")+" · "+(banned?"ЗАБЛОКИРОВАН":"Активен"),11,banned?Color.rgb(255,130,130):accent,true));
+                    String deviceStatus = banned ? "ЗАБЛОКИРОВАН" : (active ? "В СЕТИ" : "НЕ В СЕТИ");
+                    int statusColor = banned ? Color.rgb(255,130,130) : (active ? Color.rgb(105,210,150) : muted);
+                    item.addView(text("Версия: "+d.optString("app_version","—")+" · "+deviceStatus,11,statusColor,true));
                     item.setOnClickListener(v->showDeviceActions(d));
                     LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(8);list.addView(item,p);
                     deviceCards.add(item);
