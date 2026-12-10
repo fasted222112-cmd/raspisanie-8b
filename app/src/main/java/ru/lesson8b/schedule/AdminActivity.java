@@ -281,13 +281,15 @@ public class AdminActivity extends Activity {
                     JSONObject d=rows.optJSONObject(i); if(d==null) continue;
                     String id=d.optString("device_id");
                     String name=d.optString("device_name","Android");
+                    String profileName=d.optString("profile_name","").trim();
                     boolean banned=d.optBoolean("is_banned",false);
                     boolean active=isDeviceRecentlySeen(d.optString("last_seen",""));
                     LinearLayout item=col(); item.setPadding(dp(13),dp(12),dp(13),dp(12));
                     item.setBackground(shape(Color.rgb(27,35,49)));
                     item.addView(text(name,15,white,true));
+                    item.addView(text(profileName.isEmpty() ? "Имя ученика не указано" : "Ученик: "+profileName,12,profileName.isEmpty()?muted:accent,true));
                     item.addView(text("Последняя активность: "+d.optString("last_seen","—"),11,muted,false));
-                    String searchable = (name+" "+d.optString("model","")+" "+d.optString("app_version","")).toLowerCase(Locale.ROOT);
+                    String searchable = (name+" "+profileName+" "+d.optString("model","")+" "+d.optString("app_version","")).toLowerCase(Locale.ROOT);
                     item.setTag(searchable);
                     String deviceStatus = banned ? "ЗАБЛОКИРОВАН" : (active ? "В СЕТИ" : "НЕ В СЕТИ");
                     int statusColor = banned ? Color.rgb(255,130,130) : (active ? Color.rgb(105,210,150) : muted);
@@ -400,7 +402,7 @@ public class AdminActivity extends Activity {
         String id=device.optString("device_id");
         String name=device.optString("device_name","Устройство");
         boolean banned=device.optBoolean("is_banned",false);
-        String details=name+"\nПроизводитель: "+device.optString("manufacturer","—")
+        String details=name+"\nУченик: "+(device.optString("profile_name","").isEmpty()?"имя не указано":device.optString("profile_name"))+"\nПроизводитель: "+device.optString("manufacturer","—")
                 +"\nМодель: "+device.optString("model","—")
                 +"\nВерсия: "+device.optString("app_version","—")
                 +"\nПервый запуск: "+device.optString("first_seen","—")
