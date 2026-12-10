@@ -1,5 +1,9 @@
 name: Build Android APK
 
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: false
+
 on:
   push:
     branches: [ "main" ]
@@ -75,20 +79,13 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Remove old Android releases and publish Android 1.0.0
+      - name: Publish Android 1.0.0
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # Keep the existing v1.0.0 release because it contains the Windows packages.
-          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
-            --jq '.[] | select(.tag_name != "v1.0.0" and any(.assets[]?; .name == "app-release.apk")) | .tag_name' |
-            while IFS= read -r tag; do
-              [ -z "$tag" ] || gh release delete "$tag" --yes
-            done
-
-          # Add the first Android APK to the existing v1.0.0 release without touching Windows assets.
+          # Update only the APK asset; preserve all Windows release assets.
           gh release upload v1.0.0 app/build/outputs/apk/release/app-release.apk --clobber
 
       - name: Publish subsequent Android release
