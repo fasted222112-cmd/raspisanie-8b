@@ -34,6 +34,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: ru.lesson8b.schedule.ios.widget
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: "Расписание 8Б"
-        INFOPLIST_KEY_NSExtension:
-          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
