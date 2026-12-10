@@ -4,6 +4,11 @@ import android.animation.ArgbEvaluator;
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
+import android.app.DownloadManager;
+import android.os.Environment;
 import android.net.Uri;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
@@ -41,6 +46,8 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
     private final Handler handler = new Handler();
+    private BroadcastReceiver updateReceiver;
+    private long updateDownloadId = -1L;
     private FrameLayout root, navWrap;
     private LinearLayout content, nav;
     private View navIndicator, scrim;
@@ -80,6 +87,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("appearance", MODE_PRIVATE);
+        registerUpdateReceiver();
         compact = prefs.getBoolean("compact", false);
         selectedAccent = Math.max(0, Math.min(accentColors.length - 1,
                 prefs.getInt("accent_index", 9)));
@@ -1163,14 +1171,100 @@ public class MainActivity extends Activity {
     }
 
     private void checkForUpdates() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Обновление приложения")
+                .setMessage("Приложение само загрузит последнюю версию. После загрузки откроется системное окно установки Android.")
+                .setNegativeButton("Отмена", null)
+                .setPositiveButton("Обновить", (dialog, which) -> downloadUpdate())
+                .show();
+    }
+
+    private void downloadUpdate() {
         try {
-            Intent browser = new Intent(Intent.ACTION_VIEW,
-                    Uri.parse("https://github.com/fasted222112-cmd/raspisanie-8b/releases/latest"));
-            startActivity(browser);
+            String url = "https://github.com/pentodeveloper/raspisanie-8b/releases/latest/download/app-release.apk";
+            DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (manager == null) throw new IllegalStateException("Загрузчик Android недоступен");
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+            request.setTitle("Расписание 8Б — обновление");
+            request.setDescription("Загрузка новой версии приложения");
+            request.setMimeType("application/vnd.android.package-archive");
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "raspisanie-8b-update.apk");
+            updateDownloadId = manager.enqueue(request);
+            getPreferences(MODE_PRIVATE).edit().putLong("pending_update_download", updateDownloadId).apply();
+            android.widget.Toast.makeText(this, "Загружаю обновление… Установщик откроется автоматически.", android.widget.Toast.LENGTH_LONG).show();
         } catch (Exception e) {
-            android.widget.Toast.makeText(this, "Не удалось открыть страницу обновлений.",
-                    android.widget.Toast.LENGTH_LONG).show();
+            android.widget.Toast.makeText(this, "Не удалось начать загрузку: " + e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
         }
+    }
+
+    private void registerUpdateReceiver() {
+        updateDownloadId = getPreferences(MODE_PRIVATE).getLong("pending_update_download", -1L);
+        updateReceiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                if (!DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(intent.getAction())) return;
+                long completedId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
+                if (completedId != updateDownloadId || completedId == -1L) return;
+                DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                if (manager == null) return;
+                try (android.database.Cursor cursor = manager.query(new DownloadManager.Query().setFilterById(completedId))) {
+                    if (cursor == null || !cursor.moveToFirst()) return;
+                    int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                    if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                        getPreferences(MODE_PRIVATE).edit().putLong("pending_install_download", completedId).apply();
+                        if (android.os.Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls()) {
+                            installDownloadedUpdate(completedId);
+                        } else {
+                            new android.app.AlertDialog.Builder(MainActivity.this)
+                                    .setTitle("Нужно разрешение Android")
+                                    .setMessage("Разреши установку приложений из этого источника. Вернись сюда — установщик откроется автоматически.")
+                                    .setPositiveButton("Открыть настройки", (d, w) -> startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))))
+                                    .setNegativeButton("Позже", null)
+                                    .show();
+                        }
+                    } else {
+                        getPreferences(MODE_PRIVATE).edit().remove("pending_update_download").apply();
+                        android.widget.Toast.makeText(MainActivity.this, "Не удалось загрузить обновление.", android.widget.Toast.LENGTH_LONG).show();
+                    }
+                } catch (Exception e) {
+                    android.widget.Toast.makeText(MainActivity.this, "Ошибка загрузки: " + e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+                }
+            }
+        };
+        IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(updateReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(updateReceiver, filter);
+    }
+
+    private void installDownloadedUpdate(long downloadId) {
+        try {
+            DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            Uri apkUri = manager == null ? null : manager.getUriForDownloadedFile(downloadId);
+            if (apkUri == null) throw new IllegalStateException("Файл обновления не найден");
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(apkUri, "application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(install);
+            getPreferences(MODE_PRIVATE).edit().remove("pending_install_download").remove("pending_update_download").apply();
+        } catch (Exception e) {
+            android.widget.Toast.makeText(this, "Не удалось открыть установщик Android: " + e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        syncScheduleFromCloud();
+        handler.removeCallbacks(ticker);
+        handler.post(ticker);
+        long pending = getPreferences(MODE_PRIVATE).getLong("pending_install_download", -1L);
+        if (pending != -1L && (android.os.Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls())) installDownloadedUpdate(pending);
+    }
+
+    @Override protected void onDestroy() {
+        if (updateReceiver != null) {
+            try { unregisterReceiver(updateReceiver); } catch (Exception ignored) {}
+        }
+        super.onDestroy();
     }
 
     @Override protected void onPause(){handler.removeCallbacks(ticker);super.onPause();}
