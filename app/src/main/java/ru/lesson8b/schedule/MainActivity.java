@@ -184,7 +184,15 @@ public class MainActivity extends Activity {
         LinearLayout b=glass();b.addView(label("О приложении",17,white,true));space(b,8);
         b.addView(label("Расписание 8Б · версия 1.1",13,muted,false));space(b,5);
         b.addView(label("Виджет обновляется автоматически. Настройки сохраняются на устройстве.",12,muted,false));
-        content.addView(b,lp(-1,-2));
+        content.addView(b,lp(-1,-2));space(content,12);
+        LinearLayout admin=glass();
+        admin.addView(label("Администрирование",17,white,true));space(admin,6);
+        admin.addView(label("Изменение общего расписания и история правок",12,muted,false));space(admin,12);
+        TextView openAdmin=label("ОТКРЫТЬ АДМИН-ПАНЕЛЬ  →",12,accent,true);
+        openAdmin.setPadding(dp(12),dp(13),dp(12),dp(13));
+        openAdmin.setBackground(shape(Color.rgb(42,54,72),Color.argb(75,210,222,242),16));
+        openAdmin.setOnClickListener(v->startActivity(new android.content.Intent(this,AdminActivity.class)));
+        admin.addView(openAdmin);content.addView(admin,lp(-1,-2));
     }
     private interface Toggle { void changed(boolean value); }
     private void addToggle(LinearLayout box,String title,String desc,boolean checked,Toggle callback) {
