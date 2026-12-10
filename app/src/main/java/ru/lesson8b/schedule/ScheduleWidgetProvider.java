@@ -145,11 +145,13 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
             int firstUpcoming = current >= 0 ? current + 1 : next;
             StringBuilder upcoming = new StringBuilder();
             int shown = 0;
-            for (int i = Math.max(0, firstUpcoming); i < subjects.length && shown < 3; i++) {
-                String line = (i + 1) + ". " + ScheduleData.start(day, i) + "  " + subjects[i];
-                if (upcoming.length() > 0) upcoming.append("\n");
-                upcoming.append(line);
-                shown++;
+            if (firstUpcoming >= 0) {
+                for (int i = firstUpcoming; i < subjects.length && shown < 3; i++) {
+                    String line = (i + 1) + ". " + ScheduleData.start(day, i) + "  " + subjects[i];
+                    if (upcoming.length() > 0) upcoming.append("\n");
+                    upcoming.append(line);
+                    shown++;
+                }
             }
             if (upcoming.length() == 0) upcoming.append(subjects.length == 0 ? "Завтра занятий нет" : "На сегодня всё");
             views.setTextViewText(R.id.widget_upcoming, upcoming.toString());
