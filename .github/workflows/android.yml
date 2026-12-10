@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -53,15 +53,7 @@ jobs:
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: raspisanie-8b-release
+          name: raspisanie-8b-android-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
-
-      - name: Publish GitHub release for in-app updates
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Расписание 8Б 1.0.${{ github.run_number }}
-          files: app/build/outputs/apk/release/app-release.apk
-          generate_release_notes: true
