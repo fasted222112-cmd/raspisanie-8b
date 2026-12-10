@@ -3,6 +3,7 @@ package ru.lesson8b.schedule;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -23,13 +24,21 @@ import java.util.Locale;
 public class AdminActivity extends Activity {
     private final int bg=Color.rgb(10,14,21), white=Color.rgb(241,245,252), muted=Color.rgb(164,176,194), accent=Color.rgb(174,198,229);
     private LinearLayout root, body;
+    private static String sessionAdminPin="";
+    private static boolean sessionAuthorized=false;
     private String adminPin="";
     private boolean authorized=false;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         shell();
-        askPin();
+        if (sessionAuthorized && sessionAdminPin != null && !sessionAdminPin.isEmpty()) {
+            adminPin = sessionAdminPin;
+            authorized = true;
+            showDashboard();
+        } else {
+            askPin();
+        }
     }
     private int dp(int v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
     private GradientDrawable shape(int color){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(18));d.setStroke(dp(1),Color.argb(45,235,243,255));return d;}
@@ -54,6 +63,8 @@ public class AdminActivity extends Activity {
                         if (Boolean.TRUE.equals(valid)) {
                             adminPin=value;
                             authorized=true;
+                            sessionAdminPin=value;
+                            sessionAuthorized=true;
                             showDashboard();
                         } else { toast("Неверный PIN"); finish(); }
                     }
@@ -67,10 +78,12 @@ public class AdminActivity extends Activity {
         addAction("Устройства и пользователи","Список телефонов, активность, баны",this::showDevices);
         addAction("Статистика","Всего устройств, активность за 24 часа, баны",this::showStats);
         addAction("Журнал администрирования","История блокировок и разблокировок",this::showAudit);
+        addAction("Экспорт устройств","Поделиться списком зарегистрированных телефонов",this::exportDevices);
+        addAction("Экспорт журнала","Поделиться историей действий администратора",this::exportAudit);
         addAction("Расписание","Редактирование уроков и времени",this::loadSchedule);
         addAction("История расписания","Последние 50 изменений",this::showHistory);
         addAction("Выйти","Завершить административную сессию",()->{
-            adminPin="";authorized=false;finish();
+            adminPin="";authorized=false;sessionAdminPin="";sessionAuthorized=false;finish();
         });
     }
     private void addAction(String title,String sub,Runnable action){
@@ -114,13 +127,13 @@ public class AdminActivity extends Activity {
         String id=device.optString("device_id");
         String name=device.optString("device_name","Устройство");
         boolean banned=device.optBoolean("is_banned",false);
-        String details=name+"\\nПроизводитель: "+device.optString("manufacturer","—")
-                +"\\nМодель: "+device.optString("model","—")
-                +"\\nВерсия: "+device.optString("app_version","—")
-                +"\\nПервый запуск: "+device.optString("first_seen","—")
-                +"\\nПоследняя активность: "+device.optString("last_seen","—")
-                +"\\nСтатус: "+(banned?"Заблокировано":"Доступ разрешён")
-                +(device.optString("ban_reason","").isEmpty()?"":"\\nПричина: "+device.optString("ban_reason"));
+        String details=name+"\nПроизводитель: "+device.optString("manufacturer","—")
+                +"\nМодель: "+device.optString("model","—")
+                +"\nВерсия: "+device.optString("app_version","—")
+                +"\nПервый запуск: "+device.optString("first_seen","—")
+                +"\nПоследняя активность: "+device.optString("last_seen","—")
+                +"\nСтатус: "+(banned?"Заблокировано":"Доступ разрешён")
+                +(device.optString("ban_reason","").isEmpty()?"":"\nПричина: "+device.optString("ban_reason"));
         if (banned) {
             new AlertDialog.Builder(this).setTitle(name).setMessage(details)
                     .setPositiveButton("Разбанить",(d,w)->changeBan(id,false,""))
@@ -128,13 +141,18 @@ public class AdminActivity extends Activity {
         } else {
             EditText reason=new EditText(this);reason.setSingleLine(false);reason.setHint("Причина блокировки");
             new AlertDialog.Builder(this).setTitle(name).setMessage(details).setView(reason)
-                    .setPositiveButton("Заблокировать",(d,w)->changeBan(id,true,reason.getText().toString().trim()))
-                    .setNegativeButton("Закрыть",null).show();
+                    .setPositiveButton("Навсегда",(d,w)->changeBan(id,true,reason.getText().toString().trim(),null))
+                    .setNeutralButton("На 24 часа",(d,w)->changeBan(id,true,reason.getText().toString().trim(),java.time.Instant.now().plus(24,java.time.temporal.ChronoUnit.HOURS).toString()))
+                    .setNegativeButton("Отмена",null).show();
         }
     }
 
     private void changeBan(String id, boolean banned, String reason) {
-        SupabaseClient.setDeviceBan(adminPin,id,banned,reason,new SupabaseClient.Callback<JSONObject>() {
+        changeBan(id, banned, reason, null);
+    }
+
+    private void changeBan(String id, boolean banned, String reason, String bannedUntil) {
+        SupabaseClient.setDeviceBan(adminPin,id,banned,reason,bannedUntil,new SupabaseClient.Callback<JSONObject>() {
             @Override public void onSuccess(JSONObject result) {
                 toast(banned?"Устройство заблокировано":"Устройство разблокировано");
                 showDevices();
@@ -143,13 +161,60 @@ public class AdminActivity extends Activity {
         });
     }
 
+    private void exportDevices() {
+        if (!authorized) return;
+        SupabaseClient.fetchAdminDevices(adminPin, new SupabaseClient.Callback<JSONArray>() {
+            @Override public void onSuccess(JSONArray rows) {
+                StringBuilder out = new StringBuilder("Устройства приложения Расписание 8Б\n\n");
+                for (int i = 0; i < rows.length(); i++) {
+                    JSONObject d = rows.optJSONObject(i);
+                    if (d == null) continue;
+                    out.append(d.optString("device_name", "Android"))
+                       .append(" · ").append(d.optString("model", "—"))
+                       .append(" · ").append(d.optString("app_version", "—"))
+                       .append(" · ").append(d.optBoolean("is_banned") ? "Заблокировано" : "Активно")
+                       .append("\n");
+                }
+                shareText("Экспорт устройств — Расписание 8Б", out.toString());
+            }
+            @Override public void onError(String error) { toast("Ошибка экспорта: " + error); }
+        });
+    }
+
+    private void exportAudit() {
+        if (!authorized) return;
+        SupabaseClient.fetchAdminAudit(adminPin, new SupabaseClient.Callback<JSONArray>() {
+            @Override public void onSuccess(JSONArray rows) {
+                StringBuilder out = new StringBuilder("Журнал администрирования — Расписание 8Б\n\n");
+                for (int i = 0; i < rows.length(); i++) {
+                    JSONObject r = rows.optJSONObject(i);
+                    if (r == null) continue;
+                    out.append(r.optString("created_at", ""))
+                       .append(" · ").append(r.optString("action", ""))
+                       .append(" · ").append(r.optString("details", ""))
+                       .append("\n");
+                }
+                shareText("Экспорт журнала — Расписание 8Б", out.toString());
+            }
+            @Override public void onError(String error) { toast("Ошибка экспорта: " + error); }
+        });
+    }
+
+    private void shareText(String title, String value) {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, title);
+        send.putExtra(Intent.EXTRA_TEXT, value);
+        startActivity(Intent.createChooser(send, title));
+    }
+
     private void showStats() {
         SupabaseClient.fetchAdminStats(adminPin,new SupabaseClient.Callback<JSONObject>() {
             @Override public void onSuccess(JSONObject s) {
                 String message="Всего устройств: "+s.optInt("total_devices")
-                        +"\\nАктивны за 24 часа: "+s.optInt("active_24h")
-                        +"\\nЗаблокировано: "+s.optInt("banned")
-                        +"\\nПоследняя активность: "+s.optString("last_seen","—");
+                        +"\nАктивны за 24 часа: "+s.optInt("active_24h")
+                        +"\nЗаблокировано: "+s.optInt("banned")
+                        +"\nПоследняя активность: "+s.optString("last_seen","—");
                 new AlertDialog.Builder(AdminActivity.this).setTitle("Статистика").setMessage(message)
                         .setPositiveButton("Обновить",(d,w)->showStats()).setNegativeButton("Закрыть",null).show();
             }
@@ -163,10 +228,10 @@ public class AdminActivity extends Activity {
                 StringBuilder out=new StringBuilder();
                 for(int i=0;i<rows.length();i++) {
                     JSONObject r=rows.optJSONObject(i); if(r==null) continue;
-                    out.append(r.optString("created_at")).append("\\n")
+                    out.append(r.optString("created_at")).append("\n")
                        .append(r.optString("action")).append(" · ")
-                       .append(r.optString("device_id")).append("\\n")
-                       .append(r.optString("details","")).append("\\n\\n");
+                       .append(r.optString("device_id")).append("\n")
+                       .append(r.optString("details","")).append("\n\n");
                 }
                 new AlertDialog.Builder(AdminActivity.this).setTitle("Журнал действий")
                         .setMessage(out.length()==0?"Записей пока нет":out.toString())
