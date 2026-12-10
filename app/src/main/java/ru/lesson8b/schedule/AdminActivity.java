@@ -403,10 +403,14 @@ public class AdminActivity extends Activity {
         String id=device.optString("device_id");
         String name=device.optString("device_name","Устройство");
         boolean banned=device.optBoolean("is_banned",false);
-        boolean chatAdmin=device.optBoolean("is_chat_admin",false);
+        String chatRole=device.optString("chat_role",device.optBoolean("is_chat_admin",false)?"admin":"none");
         String profile=device.optString("profile_name","").trim();
+        String roleLabel="none".equals(chatRole)?"Участник":
+                "vip".equals(chatRole)?"VIP":
+                "moderator".equals(chatRole)?"Модератор":
+                "admin".equals(chatRole)?"Администратор":"Участник";
         String details=name+"\nУченик: "+(profile.isEmpty()?"имя не указано":profile)
-                +"\nСтатус чата: "+(chatAdmin?"Администратор":"Участник")
+                +"\nРоль в чате: "+roleLabel
                 +"\nПроизводитель: "+device.optString("manufacturer","—")
                 +"\nМодель: "+device.optString("model","—")
                 +"\nВерсия: "+device.optString("app_version","—")
@@ -430,7 +434,14 @@ public class AdminActivity extends Activity {
             rp.topMargin=dp(12);
             panel.addView(reason,rp);
         }
-        TextView adminAction=text(chatAdmin?"★ Снять значок администратора":"★ Назначить администратором чата",14,Color.rgb(232,180,93),true);
+        TextView roleAction=text("Управление ролью чата  ›",14,Color.rgb(232,180,93),true);
+        roleAction.setGravity(Gravity.CENTER);
+        roleAction.setPadding(dp(10),dp(13),dp(10),dp(13));
+        roleAction.setBackground(shape(Color.rgb(38,39,43)));
+        LinearLayout.LayoutParams roleParams=new LinearLayout.LayoutParams(-1,-2);
+        roleParams.topMargin=dp(14);
+        panel.addView(roleAction,roleParams);
+
         adminAction.setGravity(Gravity.CENTER);
         adminAction.setPadding(dp(10),dp(13),dp(10),dp(13));
         adminAction.setBackground(shape(Color.rgb(38,39,43)));
@@ -448,12 +459,41 @@ public class AdminActivity extends Activity {
                     if(!banned) changeBan(id,true,banReason==null?"":banReason.getText().toString().trim(),
                             java.time.Instant.now().plus(24,java.time.temporal.ChronoUnit.HOURS).toString());
                 }).create();
-        adminAction.setOnClickListener(v->{
+        roleAction.setOnClickListener(v->{
             dialog.dismiss();
-            setChatAdmin(id,!chatAdmin);
+            showChatRolePicker(id,chatRole);
         });
         dialog.show();
         if(banned) dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setVisibility(View.GONE);
+    }
+
+    private void showChatRolePicker(String deviceId,String currentRole) {
+        String[] labels={"Без роли","⭐ VIP","🛡 Модератор","👑 Администратор"};
+        String[] roles={"none","vip","moderator","admin"};
+        int selected=0;
+        for(int i=0;i<roles.length;i++) if(roles[i].equals(currentRole)) selected=i;
+        new AlertDialog.Builder(this)
+                .setTitle("Назначить роль")
+                .setSingleChoiceItems(labels,selected,(dialog,which)->{
+                    dialog.dismiss();
+                    setChatRole(deviceId,roles[which]);
+                })
+                .setNegativeButton("Отмена",null)
+                .show();
+    }
+
+    private void setChatRole(String deviceId,String role) {
+        SupabaseClient.setChatRole(adminPin,deviceId,role,new SupabaseClient.Callback<JSONObject>() {
+            @Override public void onSuccess(JSONObject result) {
+                String label="none".equals(role)?"Роль снята":
+                        "vip".equals(role)?"Выдан VIP":
+                        "moderator".equals(role)?"Назначен модератор":
+                        "Назначен администратор";
+                toast(label);
+                showDevices();
+            }
+            @Override public void onError(String error) { toast("Не удалось изменить роль: "+error); }
+        });
     }
 
     private void setChatAdmin(String deviceId, boolean isAdmin) {
