@@ -2121,6 +2121,7 @@ public class MainActivity extends Activity {
             String subject=ScheduleData.REPLACEMENT_BY_DAY[di]!=null&&i<ScheduleData.REPLACEMENT_BY_DAY[di].length&&!ScheduleData.REPLACEMENT_BY_DAY[di][i].isEmpty()?ScheduleData.REPLACEMENT_BY_DAY[di][i]:subjects[i];
             android.app.NotificationManager nm=(android.app.NotificationManager)getSystemService(NOTIFICATION_SERVICE);
             if(nm==null)return;
+            if(android.os.Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new android.app.NotificationChannel("class_announcements","Объявления и расписание",android.app.NotificationManager.IMPORTANCE_DEFAULT));
             android.app.Notification.Builder builder=android.os.Build.VERSION.SDK_INT>=26
                 ?new android.app.Notification.Builder(this,"class_announcements")
                 :new android.app.Notification.Builder(this);
