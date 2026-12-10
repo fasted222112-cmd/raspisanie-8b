@@ -86,7 +86,7 @@ public final class SupabaseClient {
         run(() -> request("/rest/v1/rpc/admin_validate_pin", "POST", null,
                 new JSONObject().put("p_pin", pin)), new Callback<JSONObject>() {
             @Override public void onSuccess(JSONObject value) {
-                callback.onSuccess(value.optBoolean("admin_validate_pin", value.optBoolean("data", false)));
+                callback.onSuccess(value.optBoolean("valid", false));
             }
             @Override public void onError(String message) { callback.onError(message); }
         });
