@@ -1,5 +1,5 @@
 [Setup]
-AppId={{A4D9B6F1-8C3E-4C6D-9F1A-8B-2026-0001}
+AppId={{A4D9B6F1-8C3E-4C6D-9F1A-8B2026000001}
 AppName=Расписание 8Б
 AppVersion=1.0.0
 AppPublisher=Расписание 8Б
