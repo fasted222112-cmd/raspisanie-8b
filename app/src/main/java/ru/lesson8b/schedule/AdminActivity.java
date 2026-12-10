@@ -192,6 +192,7 @@ public class AdminActivity extends Activity {
     private void showEditor(JSONArray rows){
         if(!authorized)return;body.removeAllViews();
         body.addView(text("ОБЩЕЕ РАСПИСАНИЕ",11,accent,true));
+        addAction("← В меню администратора","Устройства, статистика и другие функции",this::showDashboard);
         ScrollView scroll=new ScrollView(this);LinearLayout list=col();scroll.addView(list);
         for(int day=1;day<=5;day++){
             final int dayNo=day;
