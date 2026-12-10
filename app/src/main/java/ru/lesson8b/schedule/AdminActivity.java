@@ -185,6 +185,7 @@ public class AdminActivity extends Activity {
         TextView status=text("ДОСТУП ПО PIN-КОДУ",11,accent,true);body.addView(status);
         addAction("Устройства и пользователи","Список телефонов, активность, баны",this::showDevices);
         addAction("Диагностика устройств","Автоматически проверить производителей и модели",this::showDeviceDiagnostics);
+        addAction("Рассылка уведомлений","Отправить объявление всем пользователям приложения",this::showBroadcastComposer);
         addAction("Статистика","Всего устройств, активность за 24 часа, баны",this::showStats);
         addAction("Журнал администрирования","История блокировок и разблокировок",this::showAudit);
         addAction("Экспорт устройств","Поделиться списком зарегистрированных телефонов",this::exportDevices);
@@ -200,6 +201,54 @@ public class AdminActivity extends Activity {
         LinearLayout c=col();c.setPadding(dp(16),dp(15),dp(16),dp(15));c.setBackground(shape(Color.rgb(29,36,49)));
         c.addView(text(title,16,white,true));TextView s=text(sub,12,muted,false);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(5);c.addView(s,sp);
         c.setOnClickListener(v->action.run());LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(10);body.addView(c,p);
+    }
+
+    private void showBroadcastComposer() {
+        if (!authorized) return;
+        LinearLayout form=col();
+        form.setPadding(dp(8),dp(8),dp(8),dp(4));
+        TextView hint=text("Сообщение получат все устройства, зарегистрированные в приложении. Оно появится при следующем открытии приложения.",12,muted,false);
+        form.addView(hint);
+        EditText titleInput=new EditText(this);
+        titleInput.setSingleLine(true);
+        titleInput.setTextColor(white);
+        titleInput.setHintTextColor(muted);
+        titleInput.setHint("Заголовок уведомления");
+        LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,dp(54));ep.topMargin=dp(12);form.addView(titleInput,ep);
+        EditText messageInput=new EditText(this);
+        messageInput.setTextColor(white);
+        messageInput.setHintTextColor(muted);
+        messageInput.setHint("Текст уведомления");
+        messageInput.setGravity(Gravity.TOP|Gravity.START);
+        messageInput.setMinLines(3);
+        messageInput.setMaxLines(6);
+        LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,dp(120));mp.topMargin=dp(8);form.addView(messageInput,mp);
+        new AlertDialog.Builder(this).setTitle("Новая рассылка").setView(form)
+                .setNegativeButton("Отмена",null)
+                .setPositiveButton("Отправить",null)
+                .create();
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Новая рассылка").setView(form)
+                .setNegativeButton("Отмена",null).setPositiveButton("Отправить",null).create();
+        dialog.setOnShowListener(ignored->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            String title=titleInput.getText().toString().trim();
+            String message=messageInput.getText().toString().trim();
+            if(title.isEmpty()||message.isEmpty()){toast("Заполни заголовок и текст");return;}
+            if(title.length()>100||message.length()>1000){toast("Заголовок до 100, текст до 1000 символов");return;}
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+            SupabaseClient.sendAdminNotification(adminPin,title,message,new SupabaseClient.Callback<JSONObject>(){
+                @Override public void onSuccess(JSONObject result){
+                    if(isFinishing())return;
+                    dialog.dismiss();
+                    toast("Рассылка сохранена. Получателей: "+result.optInt("recipients",0));
+                }
+                @Override public void onError(String error){
+                    if(isFinishing())return;
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+                    toast("Не удалось отправить: "+error);
+                }
+            });
+        }));
+        dialog.show();
     }
 
     private void showDevices() {
