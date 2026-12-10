@@ -287,8 +287,14 @@ public class AdminActivity extends Activity {
                     LinearLayout item=col(); item.setPadding(dp(13),dp(12),dp(13),dp(12));
                     item.setBackground(shape(Color.rgb(27,35,49)));
                     item.addView(text(name,15,white,true));
-                    boolean chatAdmin=d.optBoolean("is_chat_admin",false);
-                    item.addView(text(profileName.isEmpty() ? "Имя ученика не указано" : "Ученик: "+profileName+(chatAdmin?"  ·  ★ АДМИН":""),12,profileName.isEmpty()?muted:(chatAdmin?Color.rgb(232,180,93):accent),true));
+                    String chatRole=d.optString("chat_role",d.optBoolean("is_chat_admin",false)?"admin":"none");
+                    String roleBadge="vip".equals(chatRole)?"  ·  ★ VIP":
+                            "moderator".equals(chatRole)?"  ·  🛡 МОДЕРАТОР":
+                            "admin".equals(chatRole)?"  ·  👑 АДМИН":"";
+                    int roleColor="vip".equals(chatRole)?Color.rgb(232,180,93):
+                            "moderator".equals(chatRole)?Color.rgb(94,190,255):
+                            "admin".equals(chatRole)?Color.rgb(194,150,255):accent;
+                    item.addView(text(profileName.isEmpty() ? "Имя ученика не указано" : "Ученик: "+profileName+roleBadge,12,profileName.isEmpty()?muted:roleColor,true));
                     item.addView(text("Последняя активность: "+d.optString("last_seen","—"),11,muted,false));
                     String searchable = (name+" "+profileName+" "+d.optString("model","")+" "+d.optString("app_version","")).toLowerCase(Locale.ROOT);
                     item.setTag(searchable);
