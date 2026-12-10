@@ -1,4 +1,5 @@
 import WidgetKit
+import Foundation
 import SwiftUI
 
 private struct WidgetLesson: Decodable, Identifiable {
