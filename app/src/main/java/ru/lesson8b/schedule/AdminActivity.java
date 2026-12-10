@@ -402,24 +402,62 @@ public class AdminActivity extends Activity {
         String id=device.optString("device_id");
         String name=device.optString("device_name","Устройство");
         boolean banned=device.optBoolean("is_banned",false);
-        String details=name+"\nУченик: "+(device.optString("profile_name","").isEmpty()?"имя не указано":device.optString("profile_name"))+"\nПроизводитель: "+device.optString("manufacturer","—")
+        String profile=device.optString("profile_name","").trim();
+        String role=device.optString("chat_role","none");
+        String details=name+"\nУченик: "+(profile.isEmpty()?"имя не указано":profile)
+                +"\nРанг чата: "+chatRoleLabel(role)
+                +"\nПроизводитель: "+device.optString("manufacturer","—")
                 +"\nМодель: "+device.optString("model","—")
                 +"\nВерсия: "+device.optString("app_version","—")
-                +"\nПервый запуск: "+device.optString("first_seen","—")
                 +"\nПоследняя активность: "+device.optString("last_seen","—")
-                +"\nСтатус: "+(banned?"Заблокировано":"Доступ разрешён")
-                +(device.optString("ban_reason","").isEmpty()?"":"\nПричина: "+device.optString("ban_reason"));
-        if (banned) {
-            new AlertDialog.Builder(this).setTitle(name).setMessage(details)
-                    .setPositiveButton("Разбанить",(d,w)->changeBan(id,false,""))
-                    .setNegativeButton("Закрыть",null).show();
-        } else {
-            EditText reason=new EditText(this);reason.setSingleLine(false);reason.setHint("Причина блокировки");
-            new AlertDialog.Builder(this).setTitle(name).setMessage(details).setView(reason)
-                    .setPositiveButton("Навсегда",(d,w)->changeBan(id,true,reason.getText().toString().trim(),null))
-                    .setNeutralButton("На 24 часа",(d,w)->changeBan(id,true,reason.getText().toString().trim(),java.time.Instant.now().plus(24,java.time.temporal.ChronoUnit.HOURS).toString()))
-                    .setNegativeButton("Отмена",null).show();
+                +"\nСтатус: "+(banned?"Заблокировано":"Доступ разрешён");
+        String[] actions=banned
+                ? new String[]{"Назначить ранг / тег","Разблокировать","Закрыть"}
+                : new String[]{"Назначить ранг / тег","Заблокировать навсегда","Закрыть"};
+        new AlertDialog.Builder(this).setTitle(name).setMessage(details).setItems(actions,(dialog,which)->{
+            if(which==0) showChatRolePicker(device);
+            else if(which==1) {
+                if(banned) changeBan(id,false,"");
+                else {
+                    EditText reason=new EditText(this);
+                    reason.setSingleLine(false);
+                    reason.setHint("Причина блокировки");
+                    new AlertDialog.Builder(this).setTitle("Блокировка устройства").setView(reason)
+                            .setNegativeButton("Отмена",null)
+                            .setPositiveButton("Заблокировать",(d,w)->changeBan(id,true,reason.getText().toString().trim()))
+                            .show();
+                }
+            }
+        }).show();
+    }
+
+    private String chatRoleLabel(String role) {
+        switch(role) {
+            case "vip": return "VIP";
+            case "moderator": return "Модератор";
+            case "admin": return "Администратор";
+            default: return "Без ранга";
         }
+    }
+
+    private void showChatRolePicker(JSONObject device) {
+        String id=device.optString("device_id");
+        String[] labels={"Без ранга","VIP","Модератор","Администратор"};
+        String[] roles={"none","vip","moderator","admin"};
+        String current=device.optString("chat_role","none");
+        int selected=0;
+        for(int i=0;i<roles.length;i++) if(roles[i].equals(current)) selected=i;
+        new AlertDialog.Builder(this).setTitle("Выдать ранг / тег")
+                .setSingleChoiceItems(labels,selected,(dialog,which)->{
+                    dialog.dismiss();
+                    SupabaseClient.setChatRole(adminPin,id,roles[which],new SupabaseClient.Callback<JSONObject>() {
+                        @Override public void onSuccess(JSONObject result) {
+                            toast("Ранг установлен: "+labels[which]);
+                            showDevices();
+                        }
+                        @Override public void onError(String error) { toast("Не удалось изменить ранг: "+error); }
+                    });
+                }).setNegativeButton("Отмена",null).show();
     }
 
     private void changeBan(String id, boolean banned, String reason) {
