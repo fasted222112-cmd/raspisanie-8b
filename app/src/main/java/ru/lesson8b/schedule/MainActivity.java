@@ -1678,7 +1678,9 @@ public class MainActivity extends Activity {
                 ? mix(surface, Color.rgb(232,180,93), .18f) : Color.rgb(31,40,56)));
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, -2, 1); bp.leftMargin = dp(9);
         int nameColor; try { nameColor=Color.parseColor(item.optString("profile_name_color","#AEC6E5")); } catch(Exception e){nameColor=accent;}
-        String author=item.optString("profile_name","Ученик")+(item.optBoolean("is_pinned",false)?"  📌":"");
+        String role=item.optString("chat_role","none");
+        String roleBadge="vip".equals(role)?"VIP":("moderator".equals(role)?"МОДЕРАТОР":("admin".equals(role)?"АДМИН":""));
+        String author=item.optString("profile_name","Ученик")+(roleBadge.isEmpty()?"":"  · "+roleBadge)+(item.optBoolean("is_pinned",false)?"  📌":"");
         bubble.addView(label(author,12,nameColor,true));
         String status=item.optString("profile_status","");
         if(!status.isEmpty()) { TextView st=label(status,10,muted,false); LinearLayout.LayoutParams sp=lp(-1,-2);sp.topMargin=dp(3);bubble.addView(st,sp); }
