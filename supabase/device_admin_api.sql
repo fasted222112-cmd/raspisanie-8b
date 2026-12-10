@@ -77,8 +77,8 @@ $$;
 
 create or replace function public.admin_set_chat_role(
   p_pin text, p_device_id uuid, p_role text
-) returns jsonb language plpgsql security definer set search_path = public, pg_temp
-as $$
+) returns jsonb language plpgsql security definer set search_path = ''
+as $
 declare d public.app_devices;
 begin
   if not public.admin_pin_valid(p_pin) then raise exception 'Неверный PIN'; end if;
