@@ -30,8 +30,8 @@ alter table public.admin_audit_log enable row level security;
 revoke all on public.admin_audit_log from anon, authenticated, public;
 
 create or replace function public.admin_validate_pin(p_pin text)
-returns boolean language sql security definer set search_path = public
-as $$ select public.admin_pin_valid(p_pin); $$;
+returns jsonb language sql security definer set search_path = public
+as $ select jsonb_build_object('valid', public.admin_pin_valid(p_pin)); $;
 
 create or replace function public.device_ping(
   p_device_id uuid, p_device_name text, p_manufacturer text,
