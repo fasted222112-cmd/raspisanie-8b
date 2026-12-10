@@ -28,6 +28,9 @@ import java.util.Locale;
 public class AdminActivity extends Activity {
     private final int bg=Color.rgb(10,14,21), white=Color.rgb(241,245,252), muted=Color.rgb(164,176,194), accent=Color.rgb(174,198,229);
     private LinearLayout root, body;
+    private ScrollView bodyScroll;
+    private final StringBuilder pinInput = new StringBuilder();
+    private TextView pinDots;
     private static String sessionAdminPin="";
     private static boolean sessionAuthorized=false;
     private String adminPin="";
@@ -55,26 +58,117 @@ public class AdminActivity extends Activity {
         root=col();root.setPadding(dp(20),dp(22),dp(20),dp(20));root.setBackgroundColor(bg);setContentView(root);
         root.addView(text("АДМИНИСТРИРОВАНИЕ",10,accent,true));
         TextView title=text("Панель 8Б",27,white,true);LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);tp.topMargin=dp(5);root.addView(title,tp);
-        body=col();LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,0,1);p.topMargin=dp(18);root.addView(body,p);
+        bodyScroll=new ScrollView(this);
+        bodyScroll.setFillViewport(true);
+        bodyScroll.setClipToPadding(false);
+        bodyScroll.setVerticalScrollBarEnabled(false);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,0,1);p.topMargin=dp(18);
+        root.addView(bodyScroll,p);
+        body=col();body.setPadding(0,0,0,dp(28));
+        bodyScroll.addView(body,new ScrollView.LayoutParams(-1,-2));
     }
     private void askPin(){
-        EditText pin=new EditText(this);pin.setSingleLine(true);pin.setInputType(2);pin.setHint("PIN-код");
-        new AlertDialog.Builder(this).setTitle("Вход в админ-панель").setMessage("Введи один из двух действующих PIN-кодов.")
-            .setView(pin).setCancelable(false).setPositiveButton("Продолжить",(d,w)->{
-                String value=pin.getText().toString();
-                SupabaseClient.validateAdminPin(value, new SupabaseClient.Callback<Boolean>() {
-                    @Override public void onSuccess(Boolean valid) {
-                        if (Boolean.TRUE.equals(valid)) {
-                            adminPin=value;
-                            authorized=true;
-                            sessionAdminPin=value;
-                            sessionAuthorized=true;
-                            showDashboard();
-                        } else { toast("Неверный PIN"); finish(); }
+        pinInput.setLength(0);
+        body.removeAllViews();
+        LinearLayout panel=col();
+        panel.setGravity(Gravity.CENTER_HORIZONTAL);
+        panel.setPadding(dp(8),dp(18),dp(8),dp(20));
+
+        TextView icon=text("⌑",34,accent,true);
+        icon.setGravity(Gravity.CENTER);
+        GradientDrawable iconBg=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.argb(45,174,198,229),Color.argb(18,174,198,229)});
+        iconBg.setCornerRadius(dp(24));iconBg.setStroke(dp(1),Color.argb(55,235,243,255));
+        icon.setBackground(iconBg);
+        panel.addView(icon,new LinearLayout.LayoutParams(dp(72),dp(72)));
+
+        TextView heading=text("Вход в админ-панель",22,white,true);
+        heading.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);hp.topMargin=dp(20);panel.addView(heading,hp);
+        TextView hint=text("Введи один из двух действующих PIN-кодов",13,muted,false);
+        hint.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,-2);mp.topMargin=dp(8);panel.addView(hint,mp);
+
+        pinDots=text("○  ○  ○  ○  ○  ○",25,accent,true);
+        pinDots.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams dpms=new LinearLayout.LayoutParams(-1,dp(54));dpms.topMargin=dp(22);panel.addView(pinDots,dpms);
+
+        LinearLayout keypad=col();
+        keypad.setPadding(dp(8),dp(8),dp(8),dp(8));
+        keypad.setBackground(shape(Color.rgb(20,28,41)));
+        String[][] keys={{"1","2","3"},{"4","5","6"},{"7","8","9"},{"⌫","0","Очистить"}};
+        for(String[] keyRow:keys){
+            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
+            for(String key:keyRow){
+                TextView keyView=text(key,key.length()>1?13:23,white,true);
+                keyView.setGravity(Gravity.CENTER);
+                GradientDrawable keyBg=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                        new int[]{Color.argb(34,255,255,255),Color.argb(16,255,255,255)});
+                keyBg.setCornerRadius(dp(18));keyBg.setStroke(dp(1),Color.argb(30,235,243,255));
+                keyView.setBackground(keyBg);
+                LinearLayout.LayoutParams kp=new LinearLayout.LayoutParams(0,dp(58),1);
+                kp.setMargins(dp(5),dp(5),dp(5),dp(5));row.addView(keyView,kp);
+                keyView.setOnClickListener(v->{
+                    if(key.equals("⌫")){
+                        if(pinInput.length()>0)pinInput.deleteCharAt(pinInput.length()-1);
+                    }else if(key.equals("Очистить")){
+                        pinInput.setLength(0);
+                    }else if(pinInput.length()<8){
+                        pinInput.append(key);
                     }
-                    @Override public void onError(String error) { toast("Не удалось проверить PIN: " + error); finish(); }
+                    refreshPinDots();
                 });
-            }).setNegativeButton("Отмена",(d,w)->finish()).show();
+            }
+            keypad.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        }
+        LinearLayout.LayoutParams keyp=new LinearLayout.LayoutParams(-1,-2);keyp.topMargin=dp(20);
+        panel.addView(keypad,keyp);
+
+        TextView submit=text("Продолжить",15,Color.rgb(10,14,21),true);
+        submit.setGravity(Gravity.CENTER);
+        GradientDrawable submitBg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{accent,Color.rgb(210,224,242)});
+        submitBg.setCornerRadius(dp(18));submit.setBackground(submitBg);
+        LinearLayout.LayoutParams sbp=new LinearLayout.LayoutParams(-1,dp(54));sbp.topMargin=dp(16);panel.addView(submit,sbp);
+        submit.setOnClickListener(v->submitPin());
+
+        TextView cancel=text("Отмена",14,muted,true);
+        cancel.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(46));cp.topMargin=dp(4);panel.addView(cancel,cp);
+        cancel.setOnClickListener(v->finish());
+        body.addView(panel,new LinearLayout.LayoutParams(-1,-2));
+        refreshPinDots();
+    }
+
+    private void refreshPinDots(){
+        if(pinDots==null)return;
+        StringBuilder dots=new StringBuilder();
+        int count=Math.max(6,pinInput.length());
+        for(int i=0;i<count;i++){
+            if(i>0)dots.append("  ");
+            dots.append(i<pinInput.length()?"●":"○");
+        }
+        pinDots.setText(dots.toString());
+    }
+
+    private void submitPin(){
+        if(pinInput.length()==0){toast("Введи PIN-код");return;}
+        final String value=pinInput.toString();
+        SupabaseClient.validateAdminPin(value,new SupabaseClient.Callback<Boolean>(){
+            @Override public void onSuccess(Boolean valid){
+                if(isFinishing())return;
+                if(Boolean.TRUE.equals(valid)){
+                    adminPin=value;authorized=true;sessionAdminPin=value;sessionAuthorized=true;
+                    showDashboard();
+                }else{
+                    pinInput.setLength(0);refreshPinDots();toast("Неверный PIN-код");
+                }
+            }
+            @Override public void onError(String error){
+                if(isFinishing())return;
+                toast("Не удалось проверить PIN: "+error);
+            }
+        });
     }
     private void showDashboard(){
         if(!authorized)return;body.removeAllViews();
