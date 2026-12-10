@@ -118,20 +118,21 @@ public final class SupabaseClient {
                                     Callback<JSONObject> callback) {
         run(() -> {
             JSONObject body = new JSONObject();
+            body.put("weekday", weekday);
+            body.put("lesson_number", number);
             body.put("subject", subject);
             body.put("starts_at", startsAt);
             body.put("ends_at", endsAt);
             HttpURLConnection c = (HttpURLConnection) new URL(PROJECT_URL
-                    + "/rest/v1/schedule_lessons?weekday=eq." + weekday
-                    + "&lesson_number=eq." + number).openConnection();
-            c.setRequestMethod("PATCH");
+                    + "/rest/v1/schedule_lessons?on_conflict=weekday,lesson_number").openConnection();
+            c.setRequestMethod("POST");
             c.setConnectTimeout(15000);
             c.setReadTimeout(15000);
             c.setDoOutput(true);
             c.setRequestProperty("apikey", PUBLISHABLE_KEY);
             c.setRequestProperty("Authorization", "Bearer " + accessToken);
             c.setRequestProperty("Content-Type", "application/json");
-            c.setRequestProperty("Prefer", "return=representation");
+            c.setRequestProperty("Prefer", "resolution=merge-duplicates,return=representation");
             try (OutputStream out = c.getOutputStream()) {
                 out.write(body.toString().getBytes(StandardCharsets.UTF_8));
             }
