@@ -14,6 +14,9 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.text.Editable;
+import android.text.TextWatcher;
+import java.util.ArrayList;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -80,6 +83,7 @@ public class AdminActivity extends Activity {
         addAction("Журнал администрирования","История блокировок и разблокировок",this::showAudit);
         addAction("Экспорт устройств","Поделиться списком зарегистрированных телефонов",this::exportDevices);
         addAction("Экспорт журнала","Поделиться историей действий администратора",this::exportAudit);
+        addAction("Диагностика приложения","Версия, модель телефона и сведения об установке",this::showDiagnostics);
         addAction("Расписание","Редактирование уроков и времени",this::loadSchedule);
         addAction("История расписания","Последние 50 изменений",this::showHistory);
         addAction("Выйти","Завершить административную сессию",()->{
@@ -97,11 +101,20 @@ public class AdminActivity extends Activity {
         body.removeAllViews();
         body.addView(text("УСТРОЙСТВА",11,accent,true));
         addAction("Обновить список","Загрузить последние данные",this::showDevices);
+        EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setHint("Поиск по названию, модели или версии");
+        search.setTextColor(white);
+        search.setHintTextColor(muted);
+        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(-1, dp(48));
+        searchParams.topMargin = dp(8);
+        body.addView(search, searchParams);
         SupabaseClient.fetchAdminDevices(adminPin,new SupabaseClient.Callback<JSONArray>() {
             @Override public void onSuccess(JSONArray rows) {
                 if (!authorized) return;
                 ScrollView scroll=new ScrollView(AdminActivity.this);
                 LinearLayout list=col();
+                ArrayList<View> deviceCards = new ArrayList<>();
                 for(int i=0;i<rows.length();i++) {
                     JSONObject d=rows.optJSONObject(i); if(d==null) continue;
                     String id=d.optString("device_id");
@@ -111,10 +124,24 @@ public class AdminActivity extends Activity {
                     item.setBackground(shape(Color.rgb(27,35,49)));
                     item.addView(text(name,15,white,true));
                     item.addView(text("Последняя активность: "+d.optString("last_seen","—"),11,muted,false));
+                    String searchable = (name+" "+d.optString("model","")+" "+d.optString("app_version","")).toLowerCase(Locale.ROOT);
+                    item.setTag(searchable);
                     item.addView(text("Версия: "+d.optString("app_version","—")+" · "+(banned?"ЗАБЛОКИРОВАН":"Активен"),11,banned?Color.rgb(255,130,130):accent,true));
                     item.setOnClickListener(v->showDeviceActions(d));
                     LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(8);list.addView(item,p);
+                    deviceCards.add(item);
                 }
+                search.addTextChangedListener(new TextWatcher() {
+                    @Override public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+                    @Override public void onTextChanged(CharSequence s,int start,int before,int count) {
+                        String query=s.toString().trim().toLowerCase(Locale.ROOT);
+                        for(View card:deviceCards) {
+                            Object tag=card.getTag();
+                            card.setVisibility(tag!=null && tag.toString().contains(query)?View.VISIBLE:View.GONE);
+                        }
+                    }
+                    @Override public void afterTextChanged(Editable s) {}
+                });
                 scroll.addView(list);
                 body.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
                 if(rows.length()==0) list.addView(text("Пока ни одного устройства. Они появятся после запуска приложения.",13,muted,false));
@@ -159,6 +186,27 @@ public class AdminActivity extends Activity {
             }
             @Override public void onError(String error) { toast("Ошибка: "+error); }
         });
+    }
+
+    private void showDiagnostics() {
+        SharedPreferences identity = getSharedPreferences("device_identity", MODE_PRIVATE);
+        String deviceId = identity.getString("device_id", "не зарегистрирован");
+        String manufacturer = android.os.Build.MANUFACTURER == null ? "—" : android.os.Build.MANUFACTURER;
+        String model = android.os.Build.MODEL == null ? "—" : android.os.Build.MODEL;
+        String message = "Версия приложения: " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName
+                + "\nAndroid: " + android.os.Build.VERSION.RELEASE
+                + "\nПроизводитель: " + manufacturer
+                + "\nМодель: " + model
+                + "\nID установки: " + deviceId
+                + "\nPIN-сессия: активна до закрытия приложения или выхода";
+        new AlertDialog.Builder(this).setTitle("Диагностика")
+                .setMessage(message)
+                .setPositiveButton("Скопировать", (d,w) -> {
+                    android.content.ClipboardManager clipboard = (android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Диагностика 8Б", message));
+                    toast("Данные скопированы");
+                })
+                .setNegativeButton("Закрыть", null).show();
     }
 
     private void exportDevices() {
