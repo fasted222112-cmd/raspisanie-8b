@@ -441,21 +441,26 @@ public class AdminActivity extends Activity {
     }
 
     private void showChatRolePicker(JSONObject device) {
-        String id=device.optString("device_id");
-        String[] labels={"Без ранга","VIP","Модератор","Администратор"};
-        String[] roles={"none","vip","moderator","admin"};
+        final String id=device.optString("device_id","").trim();
+        if(id.isEmpty()) { toast("У устройства отсутствует ID"); return; }
+        final String[] labels={"Без ранга","VIP","Модератор","Администратор"};
+        final String[] roles={"none","vip","moderator","admin"};
         String current=device.optString("chat_role","none");
         int selected=0;
         for(int i=0;i<roles.length;i++) if(roles[i].equals(current)) selected=i;
         new AlertDialog.Builder(this).setTitle("Выдать ранг / тег")
                 .setSingleChoiceItems(labels,selected,(dialog,which)->{
                     dialog.dismiss();
-                    SupabaseClient.setChatRole(adminPin,id,roles[which],new SupabaseClient.Callback<JSONObject>() {
+                    final String role=roles[which];
+                    toast("Сохраняю ранг…");
+                    SupabaseClient.setChatRole(adminPin,id,role,new SupabaseClient.Callback<JSONObject>() {
                         @Override public void onSuccess(JSONObject result) {
                             toast("Ранг установлен: "+labels[which]);
                             showDevices();
                         }
-                        @Override public void onError(String error) { toast("Не удалось изменить ранг: "+error); }
+                        @Override public void onError(String error) {
+                            toast("Не удалось изменить ранг: "+error);
+                        }
                     });
                 }).setNegativeButton("Отмена",null).show();
     }
