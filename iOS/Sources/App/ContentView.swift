@@ -15,6 +15,7 @@ private enum AppTab: String, CaseIterable {
 struct ContentView: View {
     @AppStorage("mintAccent") private var mintAccent = true
     @AppStorage("compactCards") private var compactCards = false
+    @StateObject private var store = ScheduleStore()
     @State private var selectedTab: AppTab = .today
     @State private var selectedDay = ScheduleStore.todayIndex
 
@@ -44,6 +45,12 @@ struct ContentView: View {
         }
         .tint(accent)
         .animation(.spring(response: 0.38, dampingFraction: 0.86), value: selectedTab)
+        .task { await store.load() }
+        .alert("Доступ ограничен", isPresented: $store.isBanned) {
+            Button("Закрыть", role: .cancel) { }
+        } message: {
+            Text(store.banReason)
+        }
     }
 
     private var header: some View {
@@ -66,7 +73,7 @@ struct ContentView: View {
     private var todayScreen: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             let index = ScheduleStore.todayIndex
-            if let day = ScheduleStore.day(for: index) {
+            if let day = store.day(for: index) {
                 VStack(spacing: 16) {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
@@ -94,7 +101,7 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         sectionTitle("План на день", subtitle: "ПОНЕДЕЛЬНИК — ПЯТНИЦА")
                         ForEach(day.subjects.indices, id: \.self) { i in
-                            lessonRow(number: i + 1, subject: day.subjects[i], start: ScheduleStore.starts[i], end: ScheduleStore.ends[i], active: ScheduleStore.currentLesson(on: day, now: context.date) == i)
+                            lessonRow(number: i + 1, subject: day.subjects[i], start: day.starts[i], end: day.ends[i], active: ScheduleStore.currentLesson(on: day, now: context.date) == i)
                         }
                     }
                 }
@@ -107,7 +114,7 @@ struct ContentView: View {
     private var weekScreen: some View {
         VStack(spacing: 14) {
             sectionTitle("Вся неделя", subtitle: "РАСПИСАНИЕ 8Б")
-            ForEach(ScheduleStore.days) { day in
+            ForEach(store.days) { day in
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text(day.name).font(.headline)
