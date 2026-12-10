@@ -72,6 +72,12 @@ public class MainActivity extends Activity {
     private android.widget.ScrollView chatScroll;
     private EditText chatComposer;
     private static final int PICK_CHAT_AVATAR = 7402;
+    private final Runnable lessonReminderTicker = new Runnable() {
+        @Override public void run() {
+            checkLessonReminder();
+            if (!isFinishing()) handler.postDelayed(this, 60000L);
+        }
+    };
     private final Runnable chatTicker = new Runnable() {
         @Override public void run() {
             if (page == 4 && profileReady) fetchChatMessages(false);
@@ -926,6 +932,16 @@ public class MainActivity extends Activity {
             savePrefs();
         });
         put(list, g1, 10);
+
+        put(list, sectionLabel("Уведомления"), 26);
+        LinearLayout notificationGroup = group();
+        SharedPreferences notificationPrefs = getSharedPreferences("notifications", MODE_PRIVATE);
+        addToggle(notificationGroup, "Объявления", "Получать общие рассылки", notificationPrefs.getBoolean("notify_announcement", true), v -> notificationPrefs.edit().putBoolean("notify_announcement", v).apply());
+        divider(notificationGroup);
+        addToggle(notificationGroup, "Изменения расписания", "Показывать уведомления о заменах", notificationPrefs.getBoolean("notify_schedule", true), v -> notificationPrefs.edit().putBoolean("notify_schedule", v).apply());
+        divider(notificationGroup);
+        addToggle(notificationGroup, "Напоминать за 5 минут", "Уведомлять перед началом урока", notificationPrefs.getBoolean("notify_reminders", false), v -> notificationPrefs.edit().putBoolean("notify_reminders", v).apply());
+        put(list, notificationGroup, 10);
 
         put(list, sectionLabel("Приложение"), 26);
         LinearLayout g2 = group();
@@ -2085,6 +2101,34 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void checkLessonReminder() {
+        SharedPreferences np=getSharedPreferences("notifications",MODE_PRIVATE);
+        if(!np.getBoolean("notify_reminders",false))return;
+        if(android.os.Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)return;
+        DayOfWeek day=LocalDate.now().getDayOfWeek();
+        int di=day.getValue()-1;
+        if(di<0||di>=5)return;
+        String[] subjects=ScheduleData.subjects(day);
+        LocalTime now=LocalTime.now().withSecond(0).withNano(0);
+        for(int i=0;i<subjects.length;i++){
+            if(ScheduleData.CANCELLED_BY_DAY[di]!=null&&i<ScheduleData.CANCELLED_BY_DAY[di].length&&ScheduleData.CANCELLED_BY_DAY[di][i])continue;
+            LocalTime start=LocalTime.parse(ScheduleData.start(day,i));
+            long minutes=java.time.temporal.ChronoUnit.MINUTES.between(now,start);
+            if(minutes!=5)continue;
+            String key=LocalDate.now()+"-"+(i+1);
+            if(key.equals(np.getString("last_lesson_reminder","")))continue;
+            np.edit().putString("last_lesson_reminder",key).apply();
+            String subject=ScheduleData.REPLACEMENT_BY_DAY[di]!=null&&i<ScheduleData.REPLACEMENT_BY_DAY[di].length&&!ScheduleData.REPLACEMENT_BY_DAY[di][i].isEmpty()?ScheduleData.REPLACEMENT_BY_DAY[di][i]:subjects[i];
+            android.app.NotificationManager nm=(android.app.NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+            if(nm==null)return;
+            android.app.Notification.Builder builder=android.os.Build.VERSION.SDK_INT>=26
+                ?new android.app.Notification.Builder(this,"class_announcements")
+                :new android.app.Notification.Builder(this);
+            nm.notify(9000+i,builder.setSmallIcon(R.mipmap.ic_launcher).setContentTitle("Через 5 минут урок")
+                .setContentText(subject).setAutoCancel(true).build());
+        }
+    }
+
     private void checkForBroadcastNotifications() {
         SharedPreferences np=getSharedPreferences("notifications",MODE_PRIVATE);
         String deviceId=getSharedPreferences("device_identity",MODE_PRIVATE).getString("device_id","");
@@ -2111,6 +2155,9 @@ public class MainActivity extends Activity {
                     org.json.JSONObject item=rows.optJSONObject(i);if(item==null)continue;
                     long id=item.optLong("id",0L);
                     if(id<=cursor)continue;
+                    String category=item.optString("category","announcement");
+                    boolean enabled=np.getBoolean("notify_"+category,true);
+                    if(!enabled){if(id>newest)newest=id;continue;}
                     String title=item.optString("title","Расписание 8Б");
                     String message=item.optString("message","");
                     android.app.Notification.Builder builder=android.os.Build.VERSION.SDK_INT>=26
@@ -2139,6 +2186,8 @@ public class MainActivity extends Activity {
         syncScheduleFromCloud();
         handler.removeCallbacks(ticker);
         handler.post(ticker);
+        handler.removeCallbacks(lessonReminderTicker);
+        handler.post(lessonReminderTicker);
         long pendingDownload = getPreferences(MODE_PRIVATE).getLong("pending_update_download", -1L);
         long pending = getPreferences(MODE_PRIVATE).getLong("pending_install_download", -1L);
         if (pending == -1L && pendingDownload != -1L) {
@@ -2168,6 +2217,7 @@ public class MainActivity extends Activity {
     @Override protected void onPause(){
         handler.removeCallbacks(ticker);
         handler.removeCallbacks(chatTicker);
+        handler.removeCallbacks(lessonReminderTicker);
         super.onPause();
     }
 }
