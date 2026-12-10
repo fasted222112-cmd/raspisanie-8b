@@ -405,15 +405,15 @@ public class AdminActivity extends Activity {
         boolean banned=device.optBoolean("is_banned",false);
         boolean chatAdmin=device.optBoolean("is_chat_admin",false);
         String profile=device.optString("profile_name","").trim();
-        String details=name+"\\nУченик: "+(profile.isEmpty()?"имя не указано":profile)
-                +"\\nСтатус чата: "+(chatAdmin?"Администратор":"Участник")
-                +"\\nПроизводитель: "+device.optString("manufacturer","—")
-                +"\\nМодель: "+device.optString("model","—")
-                +"\\nВерсия: "+device.optString("app_version","—")
-                +"\\nПервый запуск: "+device.optString("first_seen","—")
-                +"\\nПоследняя активность: "+device.optString("last_seen","—")
-                +"\\nСтатус устройства: "+(banned?"Заблокировано":"Доступ разрешён")
-                +(device.optString("ban_reason","").isEmpty()?"":"\\nПричина: "+device.optString("ban_reason"));
+        String details=name+"\nУченик: "+(profile.isEmpty()?"имя не указано":profile)
+                +"\nСтатус чата: "+(chatAdmin?"Администратор":"Участник")
+                +"\nПроизводитель: "+device.optString("manufacturer","—")
+                +"\nМодель: "+device.optString("model","—")
+                +"\nВерсия: "+device.optString("app_version","—")
+                +"\nПервый запуск: "+device.optString("first_seen","—")
+                +"\nПоследняя активность: "+device.optString("last_seen","—")
+                +"\nСтатус устройства: "+(banned?"Заблокировано":"Доступ разрешён")
+                +(device.optString("ban_reason","").isEmpty()?"":"\nПричина: "+device.optString("ban_reason"));
         LinearLayout panel=col();
         TextView info=text(details,13,white,false);
         info.setLineSpacing(dp(3),1f);
