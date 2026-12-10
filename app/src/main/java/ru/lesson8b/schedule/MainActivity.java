@@ -1,6 +1,16 @@
 package ru.lesson8b.schedule;
 
 import android.app.Activity;
+import android.app.DownloadManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageInfo;
+import android.net.Uri;
+import android.os.Environment;
+import android.provider.Settings;
+import androidx.core.content.FileProvider;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -26,6 +36,8 @@ public class MainActivity extends Activity {
     private int page = 0;
     private boolean brightAccent, compact;
     private SharedPreferences prefs;
+    private long pendingDownload = -1;
+    private BroadcastReceiver downloadReceiver;
     private final int bg = Color.rgb(10, 14, 21);
     private final int white = Color.rgb(241, 245, 252);
     private final int muted = Color.rgb(164, 176, 194);
@@ -47,6 +59,7 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(bg);
         getWindow().getDecorView().setSystemUiVisibility(0);
         buildShell();
+        registerDownloadReceiver();
         showHome(true);
     }
 
@@ -73,10 +86,14 @@ public class MainActivity extends Activity {
     private LinearLayout glass() {
         LinearLayout c=column(); c.setPadding(dp(17),dp(16),dp(17),dp(16));
         c.setBackground(shape(Color.rgb(29,36,49),Color.argb(48,235,243,255),24));
-        c.setElevation(dp(3)); return c;
+        c.setElevation(dp(5));
+        c.setForeground(shape(Color.TRANSPARENT,Color.argb(24,255,255,255),24));
+        return c;
     }
     private void buildShell() {
-        root=column(); root.setBackgroundColor(bg);
+        root=column();
+        GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(19,27,40),Color.rgb(9,13,20),Color.rgb(14,20,30)});
+        root.setBackground(backdrop);
         root.setPadding(dp(20),dp(22),dp(20),dp(12));
         setContentView(root);
         LinearLayout header=row();
@@ -184,6 +201,11 @@ public class MainActivity extends Activity {
         LinearLayout b=glass();b.addView(label("О приложении",17,white,true));space(b,8);
         b.addView(label("Расписание 8Б · версия 1.1",13,muted,false));space(b,5);
         b.addView(label("Виджет обновляется автоматически. Настройки сохраняются на устройстве.",12,muted,false));
+        space(b,13);
+        TextView update=label("↻   ПРОВЕРИТЬ ОБНОВЛЕНИЯ",12,accent,true);
+        update.setGravity(Gravity.CENTER);update.setPadding(dp(12),dp(13),dp(12),dp(13));
+        update.setBackground(shape(Color.rgb(48,63,83),Color.argb(95,210,226,248),18));
+        update.setOnClickListener(v->checkForUpdates());b.addView(update);
         content.addView(b,lp(-1,-2));space(content,12);
         LinearLayout admin=glass();
         admin.addView(label("Администрирование",17,white,true));space(admin,6);
@@ -228,5 +250,30 @@ public class MainActivity extends Activity {
         });
     }
     @Override protected void onResume(){super.onResume();syncScheduleFromCloud();handler.removeCallbacks(ticker);handler.post(ticker);}
+    private void checkForUpdates(){
+        android.widget.Toast.makeText(this,"Проверяем обновления…",android.widget.Toast.LENGTH_SHORT).show();
+        new Thread(()->{try{
+            java.net.HttpURLConnection c=(java.net.HttpURLConnection)new java.net.URL("https://api.github.com/repos/fasted222112-cmd/raspisanie-8b/releases/latest").openConnection();
+            c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setRequestProperty("Accept","application/vnd.github+json");
+            int code=c.getResponseCode();if(code==404)throw new Exception("Пока нет опубликованного релиза. Попробуй позже.");if(code<200||code>=300)throw new Exception("Ошибка проверки ("+code+")");
+            java.io.BufferedReader br=new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(),java.nio.charset.StandardCharsets.UTF_8));StringBuilder sb=new StringBuilder();String line;while((line=br.readLine())!=null)sb.append(line);br.close();c.disconnect();
+            org.json.JSONObject release=new org.json.JSONObject(sb.toString());String tag=release.optString("tag_name","");int latest=Integer.parseInt(tag.replaceAll("[^0-9]",""));
+            PackageInfo pi=getPackageManager().getPackageInfo(getPackageName(),0);long installed=android.os.Build.VERSION.SDK_INT>=28?pi.getLongVersionCode():pi.versionCode;
+            if(latest<=installed){runOnUiThread(()->android.widget.Toast.makeText(this,"У тебя уже последняя версия.",android.widget.Toast.LENGTH_LONG).show());return;}
+            org.json.JSONArray assets=release.optJSONArray("assets");String apk=null;if(assets!=null)for(int i=0;i<assets.length();i++){org.json.JSONObject a=assets.getJSONObject(i);if(a.optString("name").endsWith(".apk")){apk=a.optString("browser_download_url");break;}}
+            if(apk==null||apk.isEmpty())throw new Exception("В релизе пока нет APK-файла.");String url=apk;
+            runOnUiThread(()->new android.app.AlertDialog.Builder(this).setTitle("Доступно обновление").setMessage("Найдена новая версия "+tag+". Скачать и установить её?").setNegativeButton("Позже",null).setPositiveButton("Обновить",(d,w)->downloadUpdate(url)).show());
+        }catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(this,e.getMessage()==null?"Ошибка обновления":e.getMessage(),android.widget.Toast.LENGTH_LONG).show());}}).start();
+    }
+    private void downloadUpdate(String url){try{DownloadManager dm=(DownloadManager)getSystemService(DOWNLOAD_SERVICE);DownloadManager.Request req=new DownloadManager.Request(Uri.parse(url));req.setTitle("Расписание 8Б — обновление");req.setDescription("Загрузка новой версии");req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);req.setDestinationInExternalFilesDir(this,Environment.DIRECTORY_DOWNLOADS,"raspisanie-8b-update.apk");pendingDownload=dm.enqueue(req);android.widget.Toast.makeText(this,"Загрузка обновления началась.",android.widget.Toast.LENGTH_LONG).show();}catch(Exception e){android.widget.Toast.makeText(this,"Ошибка загрузки: "+e.getMessage(),android.widget.Toast.LENGTH_LONG).show();}}
+    private void registerDownloadReceiver(){
+        downloadReceiver=new BroadcastReceiver(){@Override public void onReceive(Context context,Intent intent){if(!DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(intent.getAction()))return;long id=intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID,-1);if(id!=pendingDownload)return;DownloadManager dm=(DownloadManager)getSystemService(DOWNLOAD_SERVICE);try(android.database.Cursor cur=dm.query(new DownloadManager.Query().setFilterById(id))){if(cur==null||!cur.moveToFirst()||cur.getInt(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))!=DownloadManager.STATUS_SUCCESSFUL){android.widget.Toast.makeText(MainActivity.this,"Не удалось скачать APK.",android.widget.Toast.LENGTH_LONG).show();return;}
+            Uri uri=FileProvider.getUriForFile(MainActivity.this,getPackageName()+".fileprovider",new java.io.File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"raspisanie-8b-update.apk"));
+            if(android.os.Build.VERSION.SDK_INT>=26&&!getPackageManager().canRequestPackageInstalls()){startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));android.widget.Toast.makeText(MainActivity.this,"Разреши установку приложений для Расписания 8Б, затем повтори обновление.",android.widget.Toast.LENGTH_LONG).show();return;}
+            Intent install=new Intent(Intent.ACTION_VIEW);install.setDataAndType(uri,"application/vnd.android.package-archive");install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(install);
+        }catch(Exception e){android.widget.Toast.makeText(MainActivity.this,"Ошибка установщика: "+e.getMessage(),android.widget.Toast.LENGTH_LONG).show();}}};
+        IntentFilter filter=new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);if(android.os.Build.VERSION.SDK_INT>=33)registerReceiver(downloadReceiver,filter,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(downloadReceiver,filter);
+    }
+    @Override protected void onDestroy(){if(downloadReceiver!=null)try{unregisterReceiver(downloadReceiver);}catch(Exception ignored){}super.onDestroy();}
     @Override protected void onPause(){handler.removeCallbacks(ticker);super.onPause();}
 }
