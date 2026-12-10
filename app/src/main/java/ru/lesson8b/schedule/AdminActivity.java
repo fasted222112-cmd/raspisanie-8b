@@ -287,7 +287,8 @@ public class AdminActivity extends Activity {
                     LinearLayout item=col(); item.setPadding(dp(13),dp(12),dp(13),dp(12));
                     item.setBackground(shape(Color.rgb(27,35,49)));
                     item.addView(text(name,15,white,true));
-                    item.addView(text(profileName.isEmpty() ? "Имя ученика не указано" : "Ученик: "+profileName,12,profileName.isEmpty()?muted:accent,true));
+                    boolean chatAdmin=d.optBoolean("is_chat_admin",false);
+                    item.addView(text(profileName.isEmpty() ? "Имя ученика не указано" : "Ученик: "+profileName+(chatAdmin?"  ·  ★ АДМИН":""),12,profileName.isEmpty()?muted:(chatAdmin?Color.rgb(232,180,93):accent),true));
                     item.addView(text("Последняя активность: "+d.optString("last_seen","—"),11,muted,false));
                     String searchable = (name+" "+profileName+" "+d.optString("model","")+" "+d.optString("app_version","")).toLowerCase(Locale.ROOT);
                     item.setTag(searchable);
@@ -402,24 +403,67 @@ public class AdminActivity extends Activity {
         String id=device.optString("device_id");
         String name=device.optString("device_name","Устройство");
         boolean banned=device.optBoolean("is_banned",false);
-        String details=name+"\nУченик: "+(device.optString("profile_name","").isEmpty()?"имя не указано":device.optString("profile_name"))+"\nПроизводитель: "+device.optString("manufacturer","—")
-                +"\nМодель: "+device.optString("model","—")
-                +"\nВерсия: "+device.optString("app_version","—")
-                +"\nПервый запуск: "+device.optString("first_seen","—")
-                +"\nПоследняя активность: "+device.optString("last_seen","—")
-                +"\nСтатус: "+(banned?"Заблокировано":"Доступ разрешён")
-                +(device.optString("ban_reason","").isEmpty()?"":"\nПричина: "+device.optString("ban_reason"));
-        if (banned) {
-            new AlertDialog.Builder(this).setTitle(name).setMessage(details)
-                    .setPositiveButton("Разбанить",(d,w)->changeBan(id,false,""))
-                    .setNegativeButton("Закрыть",null).show();
-        } else {
-            EditText reason=new EditText(this);reason.setSingleLine(false);reason.setHint("Причина блокировки");
-            new AlertDialog.Builder(this).setTitle(name).setMessage(details).setView(reason)
-                    .setPositiveButton("Навсегда",(d,w)->changeBan(id,true,reason.getText().toString().trim(),null))
-                    .setNeutralButton("На 24 часа",(d,w)->changeBan(id,true,reason.getText().toString().trim(),java.time.Instant.now().plus(24,java.time.temporal.ChronoUnit.HOURS).toString()))
-                    .setNegativeButton("Отмена",null).show();
+        boolean chatAdmin=device.optBoolean("is_chat_admin",false);
+        String profile=device.optString("profile_name","").trim();
+        String details=name+"\\nУченик: "+(profile.isEmpty()?"имя не указано":profile)
+                +"\\nСтатус чата: "+(chatAdmin?"Администратор":"Участник")
+                +"\\nПроизводитель: "+device.optString("manufacturer","—")
+                +"\\nМодель: "+device.optString("model","—")
+                +"\\nВерсия: "+device.optString("app_version","—")
+                +"\\nПервый запуск: "+device.optString("first_seen","—")
+                +"\\nПоследняя активность: "+device.optString("last_seen","—")
+                +"\\nСтатус устройства: "+(banned?"Заблокировано":"Доступ разрешён")
+                +(device.optString("ban_reason","").isEmpty()?"":"\\nПричина: "+device.optString("ban_reason"));
+        LinearLayout panel=col();
+        TextView info=text(details,13,white,false);
+        info.setLineSpacing(dp(3),1f);
+        panel.addView(info);
+        EditText reason=null;
+        if(!banned){
+            reason=new EditText(this);
+            reason.setSingleLine(false);
+            reason.setMinLines(2);
+            reason.setHint("Причина блокировки");
+            reason.setTextColor(white);
+            reason.setHintTextColor(muted);
+            LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(72));
+            rp.topMargin=dp(12);
+            panel.addView(reason,rp);
         }
+        TextView adminAction=text(chatAdmin?"★ Снять значок администратора":"★ Назначить администратором чата",14,Color.rgb(232,180,93),true);
+        adminAction.setGravity(Gravity.CENTER);
+        adminAction.setPadding(dp(10),dp(13),dp(10),dp(13));
+        adminAction.setBackground(shape(Color.rgb(38,39,43)));
+        LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2);
+        ap.topMargin=dp(14);
+        panel.addView(adminAction,ap);
+        final EditText banReason=reason;
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(name).setView(panel)
+                .setPositiveButton(banned?"Разбанить":"Заблокировать навсегда",(d,w)->{
+                    if(banned) changeBan(id,false,"");
+                    else changeBan(id,true,banReason==null?"":banReason.getText().toString().trim(),null);
+                })
+                .setNegativeButton("Закрыть",null)
+                .setNeutralButton(banned?"":"На 24 часа",(d,w)->{
+                    if(!banned) changeBan(id,true,banReason==null?"":banReason.getText().toString().trim(),
+                            java.time.Instant.now().plus(24,java.time.temporal.ChronoUnit.HOURS).toString());
+                }).create();
+        adminAction.setOnClickListener(v->{
+            dialog.dismiss();
+            setChatAdmin(id,!chatAdmin);
+        });
+        dialog.show();
+        if(banned) dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setVisibility(View.GONE);
+    }
+
+    private void setChatAdmin(String deviceId, boolean isAdmin) {
+        SupabaseClient.setChatAdmin(adminPin,deviceId,isAdmin,new SupabaseClient.Callback<JSONObject>() {
+            @Override public void onSuccess(JSONObject result) {
+                toast(isAdmin?"Пользователь назначен администратором чата":"Значок администратора снят");
+                showDevices();
+            }
+            @Override public void onError(String error) { toast("Не удалось изменить роль: "+error); }
+        });
     }
 
     private void changeBan(String id, boolean banned, String reason) {
