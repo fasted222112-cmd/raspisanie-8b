@@ -186,6 +186,11 @@ public final class SupabaseClient {
         });
     }
 
+    public static void setChatRole(String pin, String deviceId, String role, Callback<JSONObject> callback) {
+        run(() -> request("/rest/v1/rpc/admin_set_chat_role", "POST", null,
+                new JSONObject().put("p_pin", pin).put("p_device_id", deviceId).put("p_role", role)), callback);
+    }
+
     public static void setDeviceBan(String pin, String deviceId, boolean banned,
                                     String reason, Callback<JSONObject> callback) {
         setDeviceBan(pin, deviceId, banned, reason, null, callback);
