@@ -597,14 +597,14 @@ public class AdminActivity extends Activity {
             @Override public void onSuccess(JSONObject s) {
                 StringBuilder message=new StringBuilder();
                 message.append("Всего устройств: ").append(s.optInt("total"))
-                    .append("\\nАктивны за 24 часа: ").append(s.optInt("active_24h"))
-                    .append("\\nАктивны за 7 дней: ").append(s.optInt("active_7d"))
-                    .append("\\niPhone / PWA: ").append(s.optInt("ios"))
-                    .append("\\nAndroid: ").append(s.optInt("android"))
-                    .append("\\nНеактивны 30+ дней: ").append(s.optInt("inactive_30d"))
-                    .append("\\n\\nМодели устройств:\\n");
+                    .append("\nАктивны за 24 часа: ").append(s.optInt("active_24h"))
+                    .append("\nАктивны за 7 дней: ").append(s.optInt("active_7d"))
+                    .append("\niPhone / PWA: ").append(s.optInt("ios"))
+                    .append("\nAndroid: ").append(s.optInt("android"))
+                    .append("\nНеактивны 30+ дней: ").append(s.optInt("inactive_30d"))
+                    .append("\n\nМодели устройств:\n");
                 JSONArray models=s.optJSONArray("models");
-                if(models!=null)for(int i=0;i<models.length();i++){JSONObject m=models.optJSONObject(i);if(m!=null)message.append("• ").append(m.optString("model")).append(": ").append(m.optInt("devices")).append("\\n");}
+                if(models!=null)for(int i=0;i<models.length();i++){JSONObject m=models.optJSONObject(i);if(m!=null)message.append("• ").append(m.optString("model")).append(": ").append(m.optInt("devices")).append("\n");}
                 new AlertDialog.Builder(AdminActivity.this).setTitle("Аналитика устройств").setMessage(message.toString())
                     .setPositiveButton("Обновить",(d,w)->showStats()).setNegativeButton("Закрыть",null).show();
             }
