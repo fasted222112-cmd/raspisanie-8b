@@ -193,7 +193,10 @@ public class AdminActivity extends Activity {
         String deviceId = identity.getString("device_id", "не зарегистрирован");
         String manufacturer = android.os.Build.MANUFACTURER == null ? "—" : android.os.Build.MANUFACTURER;
         String model = android.os.Build.MODEL == null ? "—" : android.os.Build.MODEL;
-        String message = "Версия приложения: " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName
+        String appVersion = "—";
+        try { appVersion = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (Exception ignored) {}
+        String message = "Версия приложения: " + appVersion
                 + "\nAndroid: " + android.os.Build.VERSION.RELEASE
                 + "\nПроизводитель: " + manufacturer
                 + "\nМодель: " + model
