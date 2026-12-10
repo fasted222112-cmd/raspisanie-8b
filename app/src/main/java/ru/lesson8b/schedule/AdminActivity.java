@@ -49,28 +49,133 @@ public class AdminActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Вход в админ-панель").setMessage("Введи один из двух действующих PIN-кодов.")
             .setView(pin).setCancelable(false).setPositiveButton("Продолжить",(d,w)->{
                 String value=pin.getText().toString();
-                if(value.equals("0806")||value.equals("0204")) {
-                    adminPin=value;
-                    authorized=true;
-                    showDashboard();
-                } else {toast("Неверный PIN");finish();}
+                SupabaseClient.validateAdminPin(value, new SupabaseClient.Callback<Boolean>() {
+                    @Override public void onSuccess(Boolean valid) {
+                        if (Boolean.TRUE.equals(valid)) {
+                            adminPin=value;
+                            authorized=true;
+                            showDashboard();
+                        } else { toast("Неверный PIN"); finish(); }
+                    }
+                    @Override public void onError(String error) { toast("Не удалось проверить PIN: " + error); finish(); }
+                });
             }).setNegativeButton("Отмена",(d,w)->finish()).show();
     }
     private void showDashboard(){
         if(!authorized)return;body.removeAllViews();
         TextView status=text("ДОСТУП ПО PIN-КОДУ",11,accent,true);body.addView(status);
-        addAction("Загрузить актуальное расписание","Обновить данные из облака",this::loadSchedule);
-        addAction("История изменений","Последние 50 правок расписания",this::showHistory);
-        addAction("Выйти из аккаунта","Завершить административную сессию",()->{
+        addAction("Устройства и пользователи","Список телефонов, активность, баны",this::showDevices);
+        addAction("Статистика","Всего устройств, активность за 24 часа, баны",this::showStats);
+        addAction("Журнал администрирования","История блокировок и разблокировок",this::showAudit);
+        addAction("Расписание","Редактирование уроков и времени",this::loadSchedule);
+        addAction("История расписания","Последние 50 изменений",this::showHistory);
+        addAction("Выйти","Завершить административную сессию",()->{
             adminPin="";authorized=false;finish();
         });
-        loadSchedule();
     }
     private void addAction(String title,String sub,Runnable action){
         LinearLayout c=col();c.setPadding(dp(16),dp(15),dp(16),dp(15));c.setBackground(shape(Color.rgb(29,36,49)));
         c.addView(text(title,16,white,true));TextView s=text(sub,12,muted,false);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(5);c.addView(s,sp);
         c.setOnClickListener(v->action.run());LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(10);body.addView(c,p);
     }
+
+    private void showDevices() {
+        if (!authorized) return;
+        body.removeAllViews();
+        body.addView(text("УСТРОЙСТВА",11,accent,true));
+        addAction("Обновить список","Загрузить последние данные",this::showDevices);
+        SupabaseClient.fetchAdminDevices(adminPin,new SupabaseClient.Callback<JSONArray>() {
+            @Override public void onSuccess(JSONArray rows) {
+                if (!authorized) return;
+                ScrollView scroll=new ScrollView(AdminActivity.this);
+                LinearLayout list=col();
+                for(int i=0;i<rows.length();i++) {
+                    JSONObject d=rows.optJSONObject(i); if(d==null) continue;
+                    String id=d.optString("device_id");
+                    String name=d.optString("device_name","Android");
+                    boolean banned=d.optBoolean("is_banned",false);
+                    LinearLayout item=col(); item.setPadding(dp(13),dp(12),dp(13),dp(12));
+                    item.setBackground(shape(Color.rgb(27,35,49)));
+                    item.addView(text(name,15,white,true));
+                    item.addView(text("Последняя активность: "+d.optString("last_seen","—"),11,muted,false));
+                    item.addView(text("Версия: "+d.optString("app_version","—")+" · "+(banned?"ЗАБЛОКИРОВАН":"Активен"),11,banned?Color.rgb(255,130,130):accent,true));
+                    item.setOnClickListener(v->showDeviceActions(d));
+                    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(8);list.addView(item,p);
+                }
+                scroll.addView(list);
+                body.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+                if(rows.length()==0) list.addView(text("Пока ни одного устройства. Они появятся после запуска приложения.",13,muted,false));
+            }
+            @Override public void onError(String error) { toast("Ошибка устройств: "+error); }
+        });
+    }
+
+    private void showDeviceActions(JSONObject device) {
+        String id=device.optString("device_id");
+        String name=device.optString("device_name","Устройство");
+        boolean banned=device.optBoolean("is_banned",false);
+        String details=name+"\\nПроизводитель: "+device.optString("manufacturer","—")
+                +"\\nМодель: "+device.optString("model","—")
+                +"\\nВерсия: "+device.optString("app_version","—")
+                +"\\nПервый запуск: "+device.optString("first_seen","—")
+                +"\\nПоследняя активность: "+device.optString("last_seen","—")
+                +"\\nСтатус: "+(banned?"Заблокировано":"Доступ разрешён")
+                +(device.optString("ban_reason","").isEmpty()?"":"\\nПричина: "+device.optString("ban_reason"));
+        if (banned) {
+            new AlertDialog.Builder(this).setTitle(name).setMessage(details)
+                    .setPositiveButton("Разбанить",(d,w)->changeBan(id,false,""))
+                    .setNegativeButton("Закрыть",null).show();
+        } else {
+            EditText reason=new EditText(this);reason.setSingleLine(false);reason.setHint("Причина блокировки");
+            new AlertDialog.Builder(this).setTitle(name).setMessage(details).setView(reason)
+                    .setPositiveButton("Заблокировать",(d,w)->changeBan(id,true,reason.getText().toString().trim()))
+                    .setNegativeButton("Закрыть",null).show();
+        }
+    }
+
+    private void changeBan(String id, boolean banned, String reason) {
+        SupabaseClient.setDeviceBan(adminPin,id,banned,reason,new SupabaseClient.Callback<JSONObject>() {
+            @Override public void onSuccess(JSONObject result) {
+                toast(banned?"Устройство заблокировано":"Устройство разблокировано");
+                showDevices();
+            }
+            @Override public void onError(String error) { toast("Ошибка: "+error); }
+        });
+    }
+
+    private void showStats() {
+        SupabaseClient.fetchAdminStats(adminPin,new SupabaseClient.Callback<JSONObject>() {
+            @Override public void onSuccess(JSONObject s) {
+                String message="Всего устройств: "+s.optInt("total_devices")
+                        +"\\nАктивны за 24 часа: "+s.optInt("active_24h")
+                        +"\\nЗаблокировано: "+s.optInt("banned")
+                        +"\\nПоследняя активность: "+s.optString("last_seen","—");
+                new AlertDialog.Builder(AdminActivity.this).setTitle("Статистика").setMessage(message)
+                        .setPositiveButton("Обновить",(d,w)->showStats()).setNegativeButton("Закрыть",null).show();
+            }
+            @Override public void onError(String error) { toast("Ошибка статистики: "+error); }
+        });
+    }
+
+    private void showAudit() {
+        SupabaseClient.fetchAdminAudit(adminPin,new SupabaseClient.Callback<JSONArray>() {
+            @Override public void onSuccess(JSONArray rows) {
+                StringBuilder out=new StringBuilder();
+                for(int i=0;i<rows.length();i++) {
+                    JSONObject r=rows.optJSONObject(i); if(r==null) continue;
+                    out.append(r.optString("created_at")).append("\\n")
+                       .append(r.optString("action")).append(" · ")
+                       .append(r.optString("device_id")).append("\\n")
+                       .append(r.optString("details","")).append("\\n\\n");
+                }
+                new AlertDialog.Builder(AdminActivity.this).setTitle("Журнал действий")
+                        .setMessage(out.length()==0?"Записей пока нет":out.toString())
+                        .setPositiveButton("Закрыть",null).show();
+            }
+            @Override public void onError(String error) { toast("Ошибка журнала: "+error); }
+        });
+    }
+
     private void loadSchedule(){
         if(!authorized)return;
         SupabaseClient.fetchAdminSchedule(adminPin,new SupabaseClient.Callback<JSONArray>(){
