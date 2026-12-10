@@ -66,6 +66,28 @@ begin
 end;
 $$;
 
+create or replace function public.admin_set_chat_role(
+  p_pin text, p_device_id uuid, p_role text
+) returns jsonb language plpgsql security definer set search_path = public, pg_temp
+as $
+declare d public.app_devices;
+begin
+  if not public.admin_pin_valid(p_pin) then raise exception 'Неверный PIN'; end if;
+  if p_role not in ('none','vip','moderator','admin') then raise exception 'Неизвестная роль'; end if;
+  update public.app_devices
+    set chat_role=p_role,
+        is_chat_admin=(p_role in ('moderator','admin'))
+    where device_id=p_device_id
+    returning * into d;
+  if not found then raise exception 'Устройство не найдено'; end if;
+  insert into public.admin_audit_log(action,device_id,details)
+    values('CHAT_ROLE_SET',p_device_id,
+      coalesce(d.profile_name,d.device_name)||' -> '||upper(p_role));
+  return jsonb_build_object('device_id',d.device_id,'chat_role',d.chat_role,
+    'is_chat_admin',d.is_chat_admin);
+end;
+$;
+
 create or replace function public.admin_set_device_ban(
   p_pin text, p_device_id uuid, p_banned boolean,
   p_reason text default null, p_banned_until timestamptz default null
