@@ -853,7 +853,7 @@ public class MainActivity extends Activity {
         LinearLayout g2 = group();
         addValueRow(g2, "Версия", "Расписание 8Б", versionName());
         divider(g2);
-        addActionRow(g2, "Проверить обновления", "Открыть официальные релизы приложения на GitHub", "↗", v -> checkForUpdates());
+        addActionRow(g2, "Проверить обновления", "Скачать и установить новую версию прямо здесь", "↗", v -> checkForUpdates());
         put(list, g2, 10);
 
         put(list, sectionLabel("Администрирование"), 26);
@@ -1168,19 +1168,23 @@ public class MainActivity extends Activity {
         syncScheduleFromCloud();
         handler.removeCallbacks(ticker);
         handler.post(ticker);
+        long pendingDownload = getPreferences(MODE_PRIVATE).getLong("pending_update_download", -1L);
         long pending = getPreferences(MODE_PRIVATE).getLong("pending_install_download", -1L);
+        if (pending == -1L && pendingDownload != -1L) {
+            DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (manager != null) {
+                try (android.database.Cursor cursor = manager.query(new DownloadManager.Query().setFilterById(pendingDownload))) {
+                    if (cursor != null && cursor.moveToFirst()
+                            && cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL) {
+                        pending = pendingDownload;
+                        getPreferences(MODE_PRIVATE).edit().putLong("pending_install_download", pending).apply();
+                    }
+                } catch (Exception ignored) {}
+            }
+        }
         if (pending != -1L && (android.os.Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls())) {
             installDownloadedUpdate(pending);
         }
-    }
-
-    @Override protected void onResume() {
-        super.onResume();
-        syncScheduleFromCloud();
-        handler.removeCallbacks(ticker);
-        handler.post(ticker);
-        long pending = getPreferences(MODE_PRIVATE).getLong("pending_install_download", -1L);
-        if (pending != -1L && (android.os.Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls())) installDownloadedUpdate(pending);
     }
 
     @Override protected void onDestroy() {
