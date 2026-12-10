@@ -223,10 +223,6 @@ public class AdminActivity extends Activity {
         messageInput.setMinLines(3);
         messageInput.setMaxLines(6);
         LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,dp(120));mp.topMargin=dp(8);form.addView(messageInput,mp);
-        new AlertDialog.Builder(this).setTitle("Новая рассылка").setView(form)
-                .setNegativeButton("Отмена",null)
-                .setPositiveButton("Отправить",null)
-                .create();
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Новая рассылка").setView(form)
                 .setNegativeButton("Отмена",null).setPositiveButton("Отправить",null).create();
         dialog.setOnShowListener(ignored->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
