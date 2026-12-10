@@ -8,5 +8,6 @@
     <AssemblyName>Raspisanie8B</AssemblyName>
     <RootNamespace>Raspisanie8B.Windows</RootNamespace>
     <Version>1.0.0</Version>
+    <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
 </Project>
