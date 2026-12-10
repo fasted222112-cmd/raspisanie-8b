@@ -1851,13 +1851,21 @@ public class MainActivity extends Activity {
         try { senderNameColor = Color.parseColor(item.optString("profile_name_color", "#AEC6E5")); }
         catch (Exception ignored) {}
         senderLine.addView(label(item.optString("profile_name", "Ученик"), 12, senderNameColor, true));
-        if (item.optBoolean("is_chat_admin", false)) {
-            TextView adminBadge = label("АДМИН", 9, Color.WHITE, true);
-            adminBadge.setPadding(dp(6), dp(3), dp(6), dp(3));
-            adminBadge.setBackground(shape(alpha(accent, 70), alpha(accent, 150), 7));
+        String chatRole = item.optString("chat_role",
+                item.optBoolean("is_chat_admin", false) ? "admin" : "none");
+        String roleBadge = "vip".equals(chatRole) ? "★ VIP" :
+                "moderator".equals(chatRole) ? "🛡 МОДЕРАТОР" :
+                "admin".equals(chatRole) ? "👑 АДМИН" : "";
+        if (!roleBadge.isEmpty()) {
+            int roleColor = "vip".equals(chatRole) ? Color.rgb(232, 180, 93) :
+                    "moderator".equals(chatRole) ? Color.rgb(94, 190, 255) :
+                    Color.rgb(194, 150, 255);
+            TextView badge = label(roleBadge, 9, Color.WHITE, true);
+            badge.setPadding(dp(6), dp(3), dp(6), dp(3));
+            badge.setBackground(shape(alpha(roleColor, 70), alpha(roleColor, 150), 7));
             LinearLayout.LayoutParams badgeParams = lp(-2, -2);
             badgeParams.leftMargin = dp(7);
-            senderLine.addView(adminBadge, badgeParams);
+            senderLine.addView(badge, badgeParams);
         }
         bubble.addView(senderLine);
         TextView body = label(item.optString("message", ""), 14, white, false);
