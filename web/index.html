@@ -89,7 +89,7 @@ async function init(){
  try{days=await api("schedule_lessons?select=id,weekday,lesson_number,subject,teacher,starts_at,ends_at,is_cancelled,replacement_subject,schedule_note&order=weekday.asc,lesson_number.asc",null,"GET")||[]}catch(e){console.warn(e)}
  try{await api("rpc/device_ping",{p_device_id:device,p_device_name:navigator.userAgent.includes("iPhone")?"iPhone":"Web PWA",p_manufacturer:"Web",p_model:navigator.userAgent.slice(0,120),p_app_version:"1.1.0"})}catch(e){console.warn("device ping",e)}
  try{const p=await api("rpc/device_get_profile",{p_device_id:device});if(p&&p.exists&&p.profile_name){profile={name:p.profile_name,color:p.profile_name_color||"#aec6e5",avatar:p.avatar_data||"",frame:p.profile_frame||"none",status:p.profile_status||"",role:p.chat_role||"none"};localStorage.setItem("sp_profile",JSON.stringify(profile))}}catch(e){console.warn("profile sync",e)}
- if(profile)await loadAchievements();render();if(profile){loadChat();refreshUnread()}
+ if(profile)await loadAchievements();render();if(profile){loadChat();refreshUnread();checkChatNotifications()}
 }
 
 /* Expanded cross-platform features */
@@ -197,6 +197,24 @@ async function notificationsView(){
  $("#readall").onclick=async()=>{await api("rpc/device_mark_all_notifications_read",{p_device_id:device});await notificationsView()};
  main.onclick=async e=>{const b=e.target.closest("[data-read]");if(b){await api("rpc/device_mark_notification_read",{p_device_id:device,p_notification_id:Number(b.dataset.read)});await notificationsView()}};
 }
+let lastChatNoticeId=Number(localStorage.getItem("sp_chat_notice_id")||0);
+async function checkChatNotifications(){
+ if(!profile)return;
+ try{
+  const rows=await api("rpc/chat_fetch_messages_v2",{p_device_id:device,p_after_id:lastChatNoticeId});
+  if(!Array.isArray(rows)||!rows.length)return;
+  const ordered=rows.slice().sort((a,b)=>Number(a.id)-Number(b.id));
+  if(!lastChatNoticeId){lastChatNoticeId=Math.max(...ordered.map(x=>Number(x.id)||0));localStorage.setItem("sp_chat_notice_id",String(lastChatNoticeId));return}
+  for(const m of ordered){
+   const id=Number(m.id)||0;if(id<=lastChatNoticeId)continue;
+   if(notificationPrefs.chat&&tab!=="chat"&&m.device_id!==device&&"Notification" in window&&Notification.permission==="granted"){
+    new Notification((m.profile_name||"Ученик")+" · Чат 8Б",{body:String(m.message||"").slice(0,120),icon:"./icon.svg"});
+   }
+   if(id>lastChatNoticeId)lastChatNoticeId=id;
+  }
+  localStorage.setItem("sp_chat_notice_id",String(lastChatNoticeId));
+ }catch(e){console.warn("chat notifications",e)}
+}
 function updateBell(){const b=$("#notificationBell");if(b)b.dataset.unread=unreadCount?String(unreadCount):""}
 async function refreshUnread(){try{const n=await api("rpc/device_fetch_notifications_v2",{p_device_id:device})||[];unreadCount=n.filter(x=>!x.is_read).length;updateBell()}catch(e){}}
 function settingsView(){
@@ -232,5 +250,5 @@ async function adminView(){
 
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render();if(tab==="chat")loadChat()});
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.warn));
-init();setInterval(()=>{if(tab==="chat")loadChat()},12000);setInterval(()=>{if(tab==="today")todayView()},30000);setInterval(checkLessonReminder,30000);setInterval(refreshUnread,30000);$("#notificationBell").onclick=()=>notificationsView();
+init();setInterval(()=>{if(tab==="chat")loadChat()},12000);setInterval(()=>{if(tab==="today")todayView()},30000);setInterval(checkLessonReminder,30000);setInterval(refreshUnread,30000);setInterval(checkChatNotifications,20000);$("#notificationBell").onclick=()=>notificationsView();
 </script></body></html>
