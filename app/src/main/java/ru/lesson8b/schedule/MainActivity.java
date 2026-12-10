@@ -59,6 +59,7 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private long pendingDownload = -1;
     private BroadcastReceiver downloadReceiver;
+    private boolean installAfterPermission;
 
     // ───────── палитра ─────────
     private final int bg = Color.rgb(10, 14, 21);
@@ -687,9 +688,10 @@ public class MainActivity extends Activity {
             if (cur) {
                 View halo = new View(this);
                 halo.setBackground(oval(alpha(accent, 56)));
-                rail.addView(halo, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.TOP | Gravity.CENTER_HORIZONTAL))
-                ;
-                ((FrameLayout.LayoutParams) halo.getLayoutParams()).topMargin = center - dp(10);
+                FrameLayout.LayoutParams haloLp = new FrameLayout.LayoutParams(
+                    dp(20), dp(20), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+                haloLp.topMargin = center - dp(10);
+                rail.addView(halo, haloLp);
             }
             View dot = new View(this);
             dot.setBackground(oval(cur ? accent : (past ? alpha(muted, 110) : alpha(white, 90))));
@@ -1034,7 +1036,37 @@ public class MainActivity extends Activity {
             @Override public void onError(String error){}
         });
     }
-    @Override protected void onResume(){super.onResume();syncScheduleFromCloud();handler.removeCallbacks(ticker);handler.post(ticker);}
+    @Override protected void onResume() {
+        super.onResume();
+        if (installAfterPermission &&
+                (android.os.Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls())) {
+            installAfterPermission = false;
+            launchDownloadedInstaller();
+        }
+        syncScheduleFromCloud();
+        handler.removeCallbacks(ticker);
+        handler.post(ticker);
+    }
+
+    private void launchDownloadedInstaller() {
+        try {
+            java.io.File apk = new java.io.File(
+                    getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "raspisanie-8b-update.apk");
+            if (!apk.isFile() || apk.length() == 0) {
+                android.widget.Toast.makeText(this, "Файл обновления не найден. Скачай его ещё раз.",
+                        android.widget.Toast.LENGTH_LONG).show();
+                return;
+            }
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", apk);
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(uri, "application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(install);
+        } catch (Exception e) {
+            android.widget.Toast.makeText(this, "Ошибка установщика: " + e.getMessage(),
+                    android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
     private void checkForUpdates(){
         android.widget.Toast.makeText(this,"Проверяем обновления…",android.widget.Toast.LENGTH_SHORT).show();
         new Thread(()->{try{
@@ -1053,9 +1085,16 @@ public class MainActivity extends Activity {
     private void downloadUpdate(String url){try{DownloadManager dm=(DownloadManager)getSystemService(DOWNLOAD_SERVICE);DownloadManager.Request req=new DownloadManager.Request(Uri.parse(url));req.setTitle("Расписание 8Б — обновление");req.setDescription("Загрузка новой версии");req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);req.setDestinationInExternalFilesDir(this,Environment.DIRECTORY_DOWNLOADS,"raspisanie-8b-update.apk");pendingDownload=dm.enqueue(req);android.widget.Toast.makeText(this,"Загрузка обновления началась.",android.widget.Toast.LENGTH_LONG).show();}catch(Exception e){android.widget.Toast.makeText(this,"Ошибка загрузки: "+e.getMessage(),android.widget.Toast.LENGTH_LONG).show();}}
     private void registerDownloadReceiver(){
         downloadReceiver=new BroadcastReceiver(){@Override public void onReceive(Context context,Intent intent){if(!DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(intent.getAction()))return;long id=intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID,-1);if(id!=pendingDownload)return;DownloadManager dm=(DownloadManager)getSystemService(DOWNLOAD_SERVICE);try(android.database.Cursor cur=dm.query(new DownloadManager.Query().setFilterById(id))){if(cur==null||!cur.moveToFirst()||cur.getInt(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))!=DownloadManager.STATUS_SUCCESSFUL){android.widget.Toast.makeText(MainActivity.this,"Не удалось скачать APK.",android.widget.Toast.LENGTH_LONG).show();return;}
-            Uri uri=FileProvider.getUriForFile(MainActivity.this,getPackageName()+".fileprovider",new java.io.File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"raspisanie-8b-update.apk"));
-            if(android.os.Build.VERSION.SDK_INT>=26&&!getPackageManager().canRequestPackageInstalls()){startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));android.widget.Toast.makeText(MainActivity.this,"Разреши установку приложений для Расписания 8Б, затем повтори обновление.",android.widget.Toast.LENGTH_LONG).show();return;}
-            Intent install=new Intent(Intent.ACTION_VIEW);install.setDataAndType(uri,"application/vnd.android.package-archive");install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(install);
+            if(android.os.Build.VERSION.SDK_INT>=26&&!getPackageManager().canRequestPackageInstalls()){
+                installAfterPermission=true;
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:"+getPackageName())));
+                android.widget.Toast.makeText(MainActivity.this,
+                        "Разреши установку для Расписания 8Б. После возврата установка продолжится автоматически.",
+                        android.widget.Toast.LENGTH_LONG).show();
+                return;
+            }
+            launchDownloadedInstaller();
         }catch(Exception e){android.widget.Toast.makeText(MainActivity.this,"Ошибка установщика: "+e.getMessage(),android.widget.Toast.LENGTH_LONG).show();}}};
         IntentFilter filter=new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);if(android.os.Build.VERSION.SDK_INT>=33)registerReceiver(downloadReceiver,filter,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(downloadReceiver,filter);
     }
