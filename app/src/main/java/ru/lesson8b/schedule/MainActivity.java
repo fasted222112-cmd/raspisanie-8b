@@ -124,6 +124,9 @@ public class MainActivity extends Activity {
                 .getString("profile_name", "").trim().isEmpty();
         buildShell();
         registerThisDevice();
+        // Показываем обязательную настройку профиля сразу, не ожидая ответа сети.
+        // registerThisDevice() сохраняет device_id синхронно до отправки RPC.
+        ensureStudentProfile();
     }
 
     // ═════════════════════════════════════════════════════════
