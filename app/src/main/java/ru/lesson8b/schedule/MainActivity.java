@@ -66,7 +66,7 @@ public class MainActivity extends Activity {
     private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + .5f); }
     private GradientDrawable shape(int color, int stroke, int radius) {
         GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.argb(235,Math.min(255,Color.red(color)+10),Math.min(255,Color.green(color)+12),Math.min(255,Color.blue(color)+16)),Color.argb(220,Color.red(color),Color.green(color),Color.blue(color))});
+                new int[]{Color.argb(165,Math.min(255,Color.red(color)+24),Math.min(255,Color.green(color)+26),Math.min(255,Color.blue(color)+30)),Color.argb(145,Color.red(color),Color.green(color),Color.blue(color))});
         d.setCornerRadius(dp(radius));
         if (stroke != 0) d.setStroke(dp(1), stroke);
         return d;
@@ -257,7 +257,7 @@ public class MainActivity extends Activity {
             c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setRequestProperty("Accept","application/vnd.github+json");
             int code=c.getResponseCode();if(code==404)throw new Exception("Пока нет опубликованного релиза. Попробуй позже.");if(code<200||code>=300)throw new Exception("Ошибка проверки ("+code+")");
             java.io.BufferedReader br=new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(),java.nio.charset.StandardCharsets.UTF_8));StringBuilder sb=new StringBuilder();String line;while((line=br.readLine())!=null)sb.append(line);br.close();c.disconnect();
-            org.json.JSONObject release=new org.json.JSONObject(sb.toString());String tag=release.optString("tag_name","");int latest=Integer.parseInt(tag.replaceAll("[^0-9]",""));
+            org.json.JSONObject release=new org.json.JSONObject(sb.toString());String tag=release.optString("tag_name","");int latest=Integer.parseInt(tag.substring(tag.lastIndexOf(".")+1).replaceAll("[^0-9]",""));
             PackageInfo pi=getPackageManager().getPackageInfo(getPackageName(),0);long installed=android.os.Build.VERSION.SDK_INT>=28?pi.getLongVersionCode():pi.versionCode;
             if(latest<=installed){runOnUiThread(()->android.widget.Toast.makeText(this,"У тебя уже последняя версия.",android.widget.Toast.LENGTH_LONG).show());return;}
             org.json.JSONArray assets=release.optJSONArray("assets");String apk=null;if(assets!=null)for(int i=0;i<assets.length();i++){org.json.JSONObject a=assets.getJSONObject(i);if(a.optString("name").endsWith(".apk")){apk=a.optString("browser_download_url");break;}}
