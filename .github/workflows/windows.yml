@@ -26,7 +26,17 @@ jobs:
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
       - name: Build Windows installer
-        run: '& "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe" Windows/installer.iss'
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) {
+            $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          }
+          if (-not $iscc -or -not (Test-Path $iscc)) {
+            throw "Inno Setup compiler ISCC.exe was not found. Check the Chocolatey installation step."
+          }
+          & $iscc 'Windows/installer.iss'
+
       - name: Package portable build
         run: Compress-Archive -Path publish/* -DestinationPath Raspisanie8B-Windows-x64-Portable.zip
       - name: Upload Windows installer and portable build
