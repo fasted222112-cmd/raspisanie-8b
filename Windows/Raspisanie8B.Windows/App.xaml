@@ -1,9 +1,101 @@
 <Application x:Class="Raspisanie8B.Windows.App" StartupUri="MainWindow.xaml" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Application.Resources>
-    <SolidColorBrush x:Key="TextBrush" Color="#FFF3F6FC"/>
-    <SolidColorBrush x:Key="MutedBrush" Color="#FF9AA8BD"/>
-    <Style TargetType="Button"><Setter Property="Foreground" Value="{StaticResource TextBrush}"/><Setter Property="Background" Value="#332E405C"/><Setter Property="BorderBrush" Value="#557F9CCB"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="14,9"/><Setter Property="Margin" Value="4"/><Setter Property="Cursor" Value="Hand"/></Style>
-    <Style TargetType="TextBox"><Setter Property="Foreground" Value="{StaticResource TextBrush}"/><Setter Property="Background" Value="#CC10192B"/><Setter Property="BorderBrush" Value="#557F9CCB"/><Setter Property="Padding" Value="10,8"/><Setter Property="Margin" Value="4"/></Style>
-    <Style TargetType="PasswordBox"><Setter Property="Foreground" Value="{StaticResource TextBrush}"/><Setter Property="Background" Value="#CC10192B"/><Setter Property="BorderBrush" Value="#557F9CCB"/><Setter Property="Padding" Value="10,8"/><Setter Property="Margin" Value="4"/></Style>
+    <SolidColorBrush x:Key="TextBrush" Color="#FFF4F6FC"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="#FFA7B3C7"/>
+    <SolidColorBrush x:Key="GlassBrush" Color="#B51B2639"/>
+    <SolidColorBrush x:Key="GlassStrokeBrush" Color="#557F9CCB"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#FF9CCBFA"/>
+
+    <Style TargetType="Button">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+      <Setter Property="Background" Value="#332E405C"/>
+      <Setter Property="BorderBrush" Value="#557F9CCB"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="15,10"/>
+      <Setter Property="Margin" Value="4"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Surface" CornerRadius="14" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Surface" Property="Background" Value="#55445E82"/>
+                <Setter TargetName="Surface" Property="BorderBrush" Value="#889CCBFA"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Surface" Property="Background" Value="#77516F96"/>
+                <Setter TargetName="Surface" Property="Opacity" Value="0.88"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Surface" Property="Opacity" Value="0.42"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style TargetType="TextBox">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+      <Setter Property="Background" Value="#CC10192B"/>
+      <Setter Property="BorderBrush" Value="#557F9CCB"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="11,9"/>
+      <Setter Property="Margin" Value="4"/>
+      <Setter Property="CaretBrush" Value="{StaticResource AccentBrush}"/>
+    </Style>
+    <Style TargetType="PasswordBox">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+      <Setter Property="Background" Value="#CC10192B"/>
+      <Setter Property="BorderBrush" Value="#557F9CCB"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="11,9"/>
+      <Setter Property="Margin" Value="4"/>
+      <Setter Property="CaretBrush" Value="{StaticResource AccentBrush}"/>
+    </Style>
+
+    <Style TargetType="DataGrid">
+      <Setter Property="Background" Value="#5510192B"/>
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="GridLinesVisibility" Value="None"/>
+      <Setter Property="RowBackground" Value="#331D2A40"/>
+      <Setter Property="AlternatingRowBackground" Value="#221E3048"/>
+      <Setter Property="HeadersVisibility" Value="Column"/>
+      <Setter Property="CanUserResizeRows" Value="False"/>
+      <Setter Property="HorizontalGridLinesBrush" Value="#22FFFFFF"/>
+      <Setter Property="VerticalGridLinesBrush" Value="#00FFFFFF"/>
+      <Setter Property="ColumnHeaderStyle">
+        <Setter.Value>
+          <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="#552D405D"/>
+            <Setter Property="Foreground" Value="#FFB8C9E0"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="12,11"/>
+            <Setter Property="BorderThickness" Value="0"/>
+          </Style>
+        </Setter.Value>
+      </Setter>
+      <Setter Property="CellStyle">
+        <Setter.Value>
+          <Style TargetType="DataGridCell">
+            <Setter Property="Padding" Value="10,9"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Style.Triggers>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="#554D79A8"/>
+                <Setter Property="Foreground" Value="#FFFFFFFF"/>
+              </Trigger>
+            </Style.Triggers>
+          </Style>
+        </Setter.Value>
+      </Setter>
+    </Style>
   </Application.Resources>
 </Application>
