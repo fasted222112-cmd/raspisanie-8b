@@ -771,8 +771,11 @@ public class MainActivity extends Activity {
                 pill.setElevation(dp(6));
             }
             LinearLayout sr = row();
-            sr.addView(label(subjects[i], cur ? 17 : 15, cur ? white : (past ? alpha(muted, 140) : white), true),
-                new LinearLayout.LayoutParams(0, -2, 1));
+            String replacement = ScheduleData.REPLACEMENT_BY_DAY[day.getValue()-1] != null && i < ScheduleData.REPLACEMENT_BY_DAY[day.getValue()-1].length ? ScheduleData.REPLACEMENT_BY_DAY[day.getValue()-1][i] : "";
+            boolean cancelled = ScheduleData.CANCELLED_BY_DAY[day.getValue()-1] != null && i < ScheduleData.CANCELLED_BY_DAY[day.getValue()-1].length && ScheduleData.CANCELLED_BY_DAY[day.getValue()-1][i];
+            TextView subjectLabel = label(cancelled ? "Отменён · " + subjects[i] : (replacement.isEmpty() ? subjects[i] : replacement), cur ? 17 : 15, cancelled ? muted : (cur ? white : (past ? alpha(muted, 140) : white)), true);
+            if (cancelled) subjectLabel.setPaintFlags(subjectLabel.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
+            sr.addView(subjectLabel, new LinearLayout.LayoutParams(0, -2, 1));
             if (cur) sr.addView(chip("СЕЙЧАС", accent, 34, 9));
             pill.addView(sr, lp(-1, -2));
             String teacher = ScheduleData.teacher(day, i);
@@ -791,6 +794,7 @@ public class MainActivity extends Activity {
     private boolean isCurrent(DayOfWeek d, int i) {
         LocalTime n = LocalTime.now();
         return d == LocalDate.now().getDayOfWeek()
+            && !(ScheduleData.CANCELLED_BY_DAY[d.getValue()-1] != null && i < ScheduleData.CANCELLED_BY_DAY[d.getValue()-1].length && ScheduleData.CANCELLED_BY_DAY[d.getValue()-1][i])
             && !n.isBefore(LocalTime.parse(ScheduleData.start(d, i)))
             && n.isBefore(LocalTime.parse(ScheduleData.end(d, i)));
     }
@@ -865,7 +869,11 @@ public class MainActivity extends Activity {
                 LinearLayout lr = row();
                 lr.addView(label(ScheduleData.start(d, j), 11, muted, false), lp(40, -2));
                 String subj = ss[j] == null || ss[j].isEmpty() ? "—" : ss[j];
-                lr.addView(label(subj, 13, cur ? accent : alpha(white, 220), cur), new LinearLayout.LayoutParams(0, -2, 1));
+                String replacement = ScheduleData.REPLACEMENT_BY_DAY[d.getValue()-1] != null && j < ScheduleData.REPLACEMENT_BY_DAY[d.getValue()-1].length ? ScheduleData.REPLACEMENT_BY_DAY[d.getValue()-1][j] : "";
+                boolean cancelled = ScheduleData.CANCELLED_BY_DAY[d.getValue()-1] != null && j < ScheduleData.CANCELLED_BY_DAY[d.getValue()-1].length && ScheduleData.CANCELLED_BY_DAY[d.getValue()-1][j];
+                TextView subjView = label(cancelled ? "Отменён · " + subj : (replacement.isEmpty() ? subj : replacement), 13, cancelled ? muted : (cur ? accent : alpha(white, 220)), cur);
+                if (cancelled) subjView.setPaintFlags(subjView.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
+                lr.addView(subjView, new LinearLayout.LayoutParams(0, -2, 1));
                 LinearLayout.LayoutParams q = lp(-1, -2);
                 q.topMargin = dp(j == 0 ? 11 : 7);
                 right.addView(lr, q);
@@ -2042,9 +2050,11 @@ public class MainActivity extends Activity {
                 java.util.ArrayList<String>[] starts=new java.util.ArrayList[5];
                 java.util.ArrayList<String>[] ends=new java.util.ArrayList[5];
                 java.util.ArrayList<String>[] teachers=new java.util.ArrayList[5];
-                for(int d=0;d<5;d++){subjects[d]=new java.util.ArrayList<>();starts[d]=new java.util.ArrayList<>();ends[d]=new java.util.ArrayList<>();teachers[d]=new java.util.ArrayList<>();}
-                for(int i=0;i<rows.length();i++)try{org.json.JSONObject r=rows.getJSONObject(i);int d=r.getInt("weekday")-1;if(d>=0&&d<5){while(subjects[d].size()<r.getInt("lesson_number")){subjects[d].add("");starts[d].add("08:00");ends[d].add("08:40");teachers[d].add("");}int n=r.getInt("lesson_number")-1;subjects[d].set(n,r.getString("subject"));starts[d].set(n,r.optString("starts_at","08:00:00").substring(0,5));ends[d].set(n,r.optString("ends_at","08:40:00").substring(0,5));teachers[d].set(n,r.optString("teacher",""));}}catch(Exception ignored){}
-                for(int d=0;d<5;d++){ScheduleData.DAYS[d]=subjects[d].toArray(new String[0]);ScheduleData.START_BY_DAY[d]=starts[d].toArray(new String[0]);ScheduleData.END_BY_DAY[d]=ends[d].toArray(new String[0]);ScheduleData.TEACHER_BY_DAY[d]=teachers[d].toArray(new String[0]);}
+                java.util.ArrayList<Boolean>[] cancelled=new java.util.ArrayList[5];
+                java.util.ArrayList<String>[] replacements=new java.util.ArrayList[5];
+                for(int d=0;d<5;d++){subjects[d]=new java.util.ArrayList<>();starts[d]=new java.util.ArrayList<>();ends[d]=new java.util.ArrayList<>();teachers[d]=new java.util.ArrayList<>();cancelled[d]=new java.util.ArrayList<>();replacements[d]=new java.util.ArrayList<>();}
+                for(int i=0;i<rows.length();i++)try{org.json.JSONObject r=rows.getJSONObject(i);int d=r.getInt("weekday")-1;if(d>=0&&d<5){while(subjects[d].size()<r.getInt("lesson_number")){subjects[d].add("");starts[d].add("08:00");ends[d].add("08:40");teachers[d].add("");cancelled[d].add(false);replacements[d].add("");}int n=r.getInt("lesson_number")-1;subjects[d].set(n,r.getString("subject"));starts[d].set(n,r.optString("starts_at","08:00:00").substring(0,5));ends[d].set(n,r.optString("ends_at","08:40:00").substring(0,5));teachers[d].set(n,r.optString("teacher",""));cancelled[d].set(n,r.optBoolean("is_cancelled",false));replacements[d].set(n,r.optString("replacement_subject",""));}}catch(Exception ignored){}
+                for(int d=0;d<5;d++){ScheduleData.DAYS[d]=subjects[d].toArray(new String[0]);ScheduleData.START_BY_DAY[d]=starts[d].toArray(new String[0]);ScheduleData.END_BY_DAY[d]=ends[d].toArray(new String[0]);ScheduleData.TEACHER_BY_DAY[d]=teachers[d].toArray(new String[0]);ScheduleData.CANCELLED_BY_DAY[d]=new boolean[cancelled[d].size()];for(int j=0;j<cancelled[d].size();j++)ScheduleData.CANCELLED_BY_DAY[d][j]=cancelled[d].get(j);ScheduleData.REPLACEMENT_BY_DAY[d]=replacements[d].toArray(new String[0]);}
                 ScheduleWidgetProvider.refreshAll(MainActivity.this);
                 if(profileReady && !profileSetupShown){if(page==0)showHome(false);else if(page==1)showWeek(false);}
             }
