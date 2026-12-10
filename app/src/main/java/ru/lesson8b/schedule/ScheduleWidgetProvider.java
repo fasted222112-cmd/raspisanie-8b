@@ -12,6 +12,13 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 
 public class ScheduleWidgetProvider extends AppWidgetProvider {
+    private static final int[] ACCENT_COLORS = {
+        android.graphics.Color.rgb(104,169,245), android.graphics.Color.rgb(167,139,250),
+        android.graphics.Color.rgb(240,138,184), android.graphics.Color.rgb(242,140,117),
+        android.graphics.Color.rgb(232,180,93), android.graphics.Color.rgb(98,205,176),
+        android.graphics.Color.rgb(85,185,138), android.graphics.Color.rgb(85,199,217),
+        android.graphics.Color.rgb(120,140,235), android.graphics.Color.rgb(174,198,229)
+    };
     private static final String ACTION_TICK = "ru.lesson8b.schedule.ACTION_TICK";
 
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
@@ -26,6 +33,19 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
             int[] ids=manager.getAppWidgetIds(new ComponentName(context,ScheduleWidgetProvider.class));
             for(int id:ids) updateOne(context,manager,id);
         }
+    }
+
+    public static void refreshAll(Context context) {
+        AppWidgetManager manager = AppWidgetManager.getInstance(context);
+        int[] ids = manager.getAppWidgetIds(new ComponentName(context, ScheduleWidgetProvider.class));
+        for (int id : ids) updateOne(context, manager, id);
+    }
+
+    private static int currentAccent(Context context) {
+        int index = context.getSharedPreferences("appearance", Context.MODE_PRIVATE)
+                .getInt("accent_index", 9);
+        if (index < 0 || index >= ACCENT_COLORS.length) index = 9;
+        return ACCENT_COLORS[index];
     }
 
     @Override public void onEnabled(Context context) { schedule(context); }
@@ -45,10 +65,21 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
             System.currentTimeMillis()+60000,60000,tickIntent(context));
     }
 
+    private static int blend(int color, float amount) {
+        int r = (int)(android.graphics.Color.red(color) * amount + 241 * (1f - amount));
+        int g = (int)(android.graphics.Color.green(color) * amount + 245 * (1f - amount));
+        int b = (int)(android.graphics.Color.blue(color) * amount + 252 * (1f - amount));
+        return android.graphics.Color.rgb(r,g,b);
+    }
+
     private static void updateOne(Context context,AppWidgetManager manager,int id) {
         RemoteViews v=new RemoteViews(context.getPackageName(),R.layout.widget_schedule);
         java.time.DayOfWeek day=LocalDate.now().getDayOfWeek();
         LocalTime now=LocalTime.now();
+        int accent = currentAccent(context);
+        v.setTextColor(R.id.widget_day, accent);
+        v.setTextColor(R.id.widget_remaining, accent);
+        v.setTextColor(R.id.widget_status, blend(accent, 0.78f));
         v.setTextViewText(R.id.widget_day,ScheduleData.dayName(day).toUpperCase());
         v.setTextViewText(R.id.widget_status,ScheduleData.statusNow(day,now).toUpperCase());
         v.setTextViewText(R.id.widget_subject,ScheduleData.currentSubject(day,now));
