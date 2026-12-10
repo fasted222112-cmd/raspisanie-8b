@@ -46,6 +46,7 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
     private final Handler handler = new Handler();
+    private long lastDevicePingElapsed = 0L;
     private BroadcastReceiver updateReceiver;
     private boolean notificationFetchInProgress;
     private long updateDownloadId = -1L;
@@ -81,6 +82,9 @@ public class MainActivity extends Activity {
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
             checkForBroadcastNotifications();
+            if (android.os.SystemClock.elapsedRealtime() - lastDevicePingElapsed >= 60000L) {
+                registerThisDevice();
+            }
             if (page == 0 && content != null) showHome(false);
             handler.postDelayed(this, 30000);
         }
@@ -1203,6 +1207,7 @@ public class MainActivity extends Activity {
     }
 
     private void registerThisDevice() {
+        lastDevicePingElapsed = android.os.SystemClock.elapsedRealtime();
         SharedPreferences identity = getSharedPreferences("device_identity", MODE_PRIVATE);
 
         // ANDROID_ID стабилен для этого устройства и ключа подписи приложения,
