@@ -86,7 +86,7 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(0);
         buildShell();
         registerDownloadReceiver();
-        showHome(true);
+        registerThisDevice();
     }
 
     // ═════════════════════════════════════════════════════════
