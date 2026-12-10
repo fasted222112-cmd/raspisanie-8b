@@ -32,9 +32,33 @@ body{background:radial-gradient(ellipse at 12% -5%,#164237 0,transparent 36%),ra
 .device-row select{max-width:130px;background:#17212d;color:white;border:1px solid var(--line);border-radius:10px;padding:8px}
 .colorgrid{gap:13px}.swatch{width:38px;height:38px}
 @media(min-width:600px){.main{padding-left:24px;padding-right:24px}}
+
+/* Expanded class hub */
+.orb{border:1px solid var(--line);cursor:pointer;position:relative}
+.orb:after{content:attr(data-unread);position:absolute;right:-3px;top:-3px;min-width:17px;height:17px;border-radius:20px;background:#ff6b78;color:#fff;font-size:10px;display:grid;place-items:center}
+.avatar-frame-silver{box-shadow:0 0 0 2px #cbd5e1,0 0 0 5px #94a3b8}
+.avatar-frame-gold{box-shadow:0 0 0 2px #ffd36b,0 0 0 5px #a97924}
+.avatar-frame-neon{box-shadow:0 0 0 2px #59e6b2,0 0 12px #59e6b2}
+.status-line{font-size:12px;color:var(--muted);margin-top:5px}
+.chat-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chat-actions button,.reaction{border:1px solid var(--line);background:#ffffff0b;border-radius:10px;padding:5px 8px;font-size:11px}
+.reaction.mine{border-color:var(--accent);background:#59e6b222}
+.reply-preview{border-left:2px solid var(--accent);padding:5px 8px;margin:6px 0;color:var(--muted);font-size:11px;background:#ffffff08;border-radius:0 8px 8px 0}
+.pinned{border-color:#ffd36b55!important}
+.notice-item{padding:13px 0;border-top:1px solid var(--line)}
+.notice-item.unread{background:#59e6b20b;margin:0 -8px;padding:13px 8px;border-radius:12px}
+.notice-title{font-weight:800}.notice-meta{font-size:10px;color:var(--muted);margin-top:5px}
+.achievement{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.achievement-icon{width:42px;height:42px;border-radius:14px;background:#ffffff0b;display:grid;place-items:center;font-size:21px}
+.progress{height:6px;background:#ffffff12;border-radius:8px;overflow:hidden;margin-top:7px}.progress>i{display:block;height:100%;background:var(--accent);border-radius:8px}
+.frame-choice{min-width:76px;flex:1}
+.lesson.cancelled{opacity:.55}.lesson.cancelled .subject{text-decoration:line-through}
+.lesson-note{font-size:10px;color:#ffd36b;margin-top:4px}
+.pref-row{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
+.badge-count{font-size:10px;background:#ff6b78;color:#fff;padding:2px 6px;border-radius:9px}
 </style></head>
 <body><div class="shell">
-<header class="top"><div><div class="eyebrow">РАСПИСАНИЕ</div><div class="brand">8Б</div></div><div class="orb">✦</div></header>
+<header class="top"><div><div class="eyebrow">РАСПИСАНИЕ</div><div class="brand">8Б</div></div><button class="orb" id="notificationBell" aria-label="Уведомления" data-unread="">✦</button></header>
 <main id="main" class="main"><div class="empty">Загружаем расписание…</div></main>
 <nav class="tabs"><div class="tabbar">
 <button class="tab selected" data-tab="today"><b>☀</b>Сегодня</button><button class="tab" data-tab="week"><b>▦</b>Неделя</button><button class="tab" data-tab="chat"><b>◌</b>Чат</button><button class="tab" data-tab="profile"><b>◉</b>Профиль</button><button class="tab" data-tab="settings"><b>⚙</b>Ещё</button>
@@ -61,7 +85,7 @@ function settingsView(){main.innerHTML='<div class="section">Настройки<
 async function updateProfile(name,color){try{await api("rpc/chat_update_profile",{p_device_id:device,p_name:name,p_name_color:color});profile={...profile,name,color};localStorage.setItem("sp_profile",JSON.stringify(profile));render()}catch(e){alert(e.message)}}
 function onboarding(){main.innerHTML='<div class="panel" style="margin-top:9vh;padding:25px"><div class="eyebrow">ДОБРО ПОЖАЛОВАТЬ</div><h1 style="font-size:30px;line-height:1.1">Как тебя зовут?</h1><p class="muted">Имя будет видно одноклассникам в общем чате.</p><form id="profileform"><input id="profilename" class="field" minlength="2" maxlength="24" placeholder="Твоё имя" required autocomplete="nickname"><button class="primary">Продолжить</button><div id="profileerror" class="error"></div></form><p class="hint">Имя должно быть уникальным. Позже его можно изменить в настройках.</p></div>';$("#profileform").onsubmit=async e=>{e.preventDefault();let name=$("#profilename").value.trim();try{await api("rpc/chat_set_profile",{p_device_id:device,p_name:name,p_avatar_data:null});profile={name,color:"#aec6e5"};localStorage.setItem("sp_profile",JSON.stringify(profile));render()}catch(err){$("#profileerror").textContent=err.message}}}
 async function loadChat(){if(!profile)return;try{messages=await api("rpc/chat_fetch_messages",{p_device_id:device,p_after_id:0})||[];if(tab==="chat")chatView()}catch(e){if(tab==="chat")$("#main").insertAdjacentHTML("beforeend",'<div class="error">'+esc(e.message)+'</div>')}}
-async function init(){try{days=await api("schedule_lessons?select=weekday,lesson_number,subject,teacher,starts_at,ends_at&order=weekday.asc,lesson_number.asc",null,"GET")||[]}catch(e){console.warn(e)}try{await api("rpc/device_ping",{p_device_id:device,p_device_name:navigator.userAgent.includes("iPhone")?"iPhone":"Web PWA",p_manufacturer:"Web",p_model:navigator.userAgent.slice(0,120),p_app_version:"1.0.0"})}catch(e){console.warn("device ping",e)}render();if(profile)loadChat()}
+async function init(){try{days=await api("schedule_lessons?select=id,weekday,lesson_number,subject,teacher,starts_at,ends_at,is_cancelled,replacement_subject,schedule_note&order=weekday.asc,lesson_number.asc",null,"GET")||[]}catch(e){console.warn(e)}try{await api("rpc/device_ping",{p_device_id:device,p_device_name:navigator.userAgent.includes("iPhone")?"iPhone":"Web PWA",p_manufacturer:"Web",p_model:navigator.userAgent.slice(0,120),p_app_version:"1.0.0"})}catch(e){console.warn("device ping",e)}render();if(profile)loadChat()}
 
 /* Expanded cross-platform features */
 let adminPin=sessionStorage.getItem("sp_admin_pin")||"";
@@ -103,7 +127,105 @@ async function adminView(){
  $("#sendnotice").onclick=async()=>{try{const title=$("#ntitle").value.trim(),message=$("#nmessage").value.trim();if(!title||!message)throw Error("Заполни заголовок и текст");const r=await api("rpc/admin_send_notification",{p_pin:adminPin,p_title:title,p_message:message});$("#noticeerr").textContent="Отправлено. Получателей: "+r.recipients;$("#ntitle").value="";$("#nmessage").value=""}catch(e){$("#noticeerr").textContent=e.message}};
 }
 
+
+/* Feature pack: profile cosmetics, chat tools, achievements, inbox and smart schedule */
+let replyToMessage=null, notificationItems=[], achievementItems=[], unreadCount=0;
+let notificationPrefs=JSON.parse(localStorage.getItem("sp_notification_prefs")||'{"announcements":true,"schedule":true,"chat":true,"reminders":false}');
+let reminderSent=localStorage.getItem("sp_reminder_sent")||"";
+function frameClass(frame){return frame&&frame!=="none"?"avatar-frame-"+frame:""}
+function avatarMarkup(m){const f=frameClass(m.profile_frame);return m.avatar_data?'<img class="avatar '+f+'" src="data:image/jpeg;base64,'+m.avatar_data+'">':'<div class="avatar '+f+'">'+esc((m.profile_name||"У").slice(0,1).toUpperCase())+'</div>'}
+function lesson(r,i,active=false){
+ const [s,e]=times(r,i),cancel=!!r.is_cancelled,subject=r.replacement_subject||r.subject;
+ return '<div class="lesson '+(active?'active ':'')+(cancel?'cancelled':'')+'"><div class="num">'+(i+1)+'</div><div style="flex:1;min-width:0"><div class="subject">'+esc(subject)+(cancel?' · отменён':'')+'</div>'+(r.teacher?'<div class="teacher">'+esc(r.teacher)+'</div>':'')+(r.schedule_note?'<div class="lesson-note">'+esc(r.schedule_note)+'</div>':'')+'</div><div class="time">'+s+' – '+e+'</div></div>';
+}
+function todayView(){
+ const i=today(),rows=dayRows(i),activeRows=rows.filter(r=>!r.is_cancelled),st=status(activeRows),names=["Понедельник","Вторник","Среда","Четверг","Пятница","Суббота","Воскресенье"],now=new Date(),m=now.getHours()*60+now.getMinutes();
+ const active=rows.findIndex((r,n)=>{if(r.is_cancelled)return false;const [s,e]=times(r,n);return m>=+s.slice(0,2)*60 + +s.slice(3,5)&&m<+e.slice(0,2)*60 + +e.slice(3,5)});
+ const next=rows.find(r=>!r.is_cancelled&&(()=>{const [s]=times(r,rows.indexOf(r));return m<+s.slice(0,2)*60 + +s.slice(3,5)})());
+ const shown=active>=0?rows[active]:next;
+ main.innerHTML='<div class="panel hero"><div class="dayhead"><span class="muted">▦ '+names[i]+'</span><span class="pill">'+now.toLocaleDateString("ru-RU",{day:"numeric",month:"long"})+'</span></div><div class="status">'+(active>=0?'СЕЙЧАС ИДЁТ УРОК':shown?'СЛЕДУЮЩИЙ УРОК':'УРОКИ ЗАКОНЧИЛИСЬ')+'</div><div class="headline">'+esc(shown?(shown.replacement_subject||shown.subject):'Свободное время')+'</div><div class="row between muted small" style="margin-top:17px"><span>План на день</span><span>'+rows.length+' уроков · '+rows.filter(r=>r.is_cancelled).length+' отменено</span></div></div><div class="section">Расписание</div><div class="panel">'+(rows.length?rows.map((r,n)=>lesson(r,n,n===active)).join(""):'<div class="empty">Сегодня выходной</div>')+'</div><div class="install">Уведомления о начале урока работают, пока приложение открыто. Разреши уведомления в настройках.</div>';
+}
+function weekView(){
+ const names=["Понедельник","Вторник","Среда","Четверг","Пятница"];
+ main.innerHTML='<div class="section">Вся неделя</div>'+names.map((n,i)=>{const r=dayRows(i);return '<section class="panel"><div class="dayhead"><b>'+n+'</b><span class="pill">'+r.filter(x=>!x.is_cancelled).length+' уроков</span></div>'+(r.length?r.map((x,j)=>lesson(x,j)).join(""):'<div class="muted small">Нет уроков</div>')+'</section>'}).join("");
+}
+function msgHTML(m){
+ const mine=m.device_id===device,deleted=!!m.deleted_at,reacts=Array.isArray(m.reactions)?m.reactions:[];
+ const reply=m.reply_to_id?'<div class="reply-preview">↪ '+esc(m.reply_preview||"Ответ на сообщение")+'</div>':"";
+ const actions='<div class="chat-actions"><button data-reply="'+m.id+'">Ответить</button>'+(mine&&!deleted?'<button data-edit="'+m.id+'">Изменить</button><button data-delete="'+m.id+'">Удалить</button>':'')+(adminPin?'<button data-pin="'+m.id+'" data-pinned="'+(m.is_pinned?'1':'0')+'">'+(m.is_pinned?'Открепить':'Закрепить')+'</button>':'')+'</div>';
+ const reactions=['👍','❤️','😂','🔥','👏','😮'].map(x=>{const r=reacts.find(z=>z.reaction===x);return '<button class="reaction '+(r&&r.mine?'mine':'')+'" data-react="'+x+'" data-message="'+m.id+'">'+x+(r?' '+r.count:'')+'</button>'}).join("");
+ return '<div class="message '+(mine?'mine ':'')+(m.is_pinned?'pinned':'')+'">'+avatarMarkup(m)+'<div class="message-body"><div class="small" style="color:'+esc(m.profile_name_color||"#aec6e5")+';font-weight:850">'+esc(m.profile_name||"Ученик")+roleLabel(m.chat_role||"none")+(m.is_pinned?' 📌':'')+'</div>'+reply+'<div>'+esc(m.message)+'</div><div class="muted" style="font-size:10px;margin-top:5px">'+new Date(m.created_at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})+(m.edited_at?' · изменено':'')+'</div><div class="chat-actions">'+reactions+'</div>'+actions+'</div></div>';
+}
+function chatView(){
+ main.innerHTML='<div class="row between"><div class="section">Общий чат 8Б</div><button class="secondary" id="chatrefresh">↻</button></div><div class="panel"><div id="chatlist" class="chatlist">'+(messages.length?messages.map(msgHTML).join(""):'<div class="empty">Пока нет сообщений</div>')+'</div><div id="replybar" class="'+(replyToMessage?'reply-preview':'hidden')+'">'+(replyToMessage?'Ответ на сообщение #'+replyToMessage:'')+' <button id="cancelreply" class="secondary">×</button></div><form id="sendform" class="chatcompose"><input id="chatinput" class="field" maxlength="500" placeholder="Написать сообщение…" autocomplete="off"><button class="send">➤</button></form><div id="chaterror" class="error"></div></div>';
+ const el=$("#chatlist");el.scrollTop=el.scrollHeight;$("#chatrefresh").onclick=loadChat;
+ $("#sendform").onsubmit=async e=>{e.preventDefault();const v=$("#chatinput").value.trim();if(!v)return;try{await api("rpc/chat_send_message_v2",{p_device_id:device,p_message:v,p_reply_to_id:replyToMessage});replyToMessage=null;await loadChat()}catch(err){$("#chaterror").textContent=err.message}};
+ const cancel=$("#cancelreply");if(cancel)cancel.onclick=()=>{replyToMessage=null;chatView()};
+ el.onclick=async e=>{
+  const b=e.target.closest("button");if(!b)return;
+  try{
+   if(b.dataset.reply){replyToMessage=Number(b.dataset.reply);chatView();$("#chatinput").focus()}
+   if(b.dataset.react){await api("rpc/chat_toggle_reaction",{p_device_id:device,p_message_id:Number(b.dataset.message),p_reaction:b.dataset.react});await loadChat()}
+   if(b.dataset.edit){const m=messages.find(x=>x.id===Number(b.dataset.edit));const v=prompt("Изменить сообщение",m?.message||"");if(v&&v.trim()){await api("rpc/chat_edit_message",{p_device_id:device,p_message_id:Number(b.dataset.edit),p_message:v.trim()});await loadChat()}}
+   if(b.dataset.delete&&confirm("Удалить своё сообщение?")){await api("rpc/chat_delete_message",{p_device_id:device,p_message_id:Number(b.dataset.delete)});await loadChat()}
+   if(b.dataset.pin){await api("rpc/admin_pin_chat_message",{p_pin:adminPin,p_message_id:Number(b.dataset.pin),p_pinned:b.dataset.pinned!=="1"});await loadChat()}
+  }catch(err){alert(err.message)}
+ };
+}
+async function loadChat(){if(!profile)return;try{messages=await api("rpc/chat_fetch_messages_v2",{p_device_id:device,p_after_id:0})||[];messages.reverse();oldestMessageId=messages.length?messages[0].id:0;if(tab==="chat")chatView()}catch(e){if(tab==="chat")main.insertAdjacentHTML("beforeend",'<div class="error">'+esc(e.message)+'</div>')}}
+function profileView(){
+ if(!profile){onboarding();return}
+ const frame=profile.frame||"none",statusText=profile.status||"";
+ main.innerHTML='<div class="section">Мой профиль</div><div class="panel"><div class="profile-card">'+(profile.avatar?'<img class="avatar '+frameClass(frame)+'" src="data:image/jpeg;base64,'+profile.avatar+'">':'<div class="avatar '+frameClass(frame)+'">'+esc((profile.name||"У").slice(0,1).toUpperCase())+'</div>')+'<div style="min-width:0"><div class="eyebrow">УЧЕНИК 8Б</div><div class="headline name" style="color:'+esc(profile.color||"#aec6e5")+'">'+esc(profile.name)+'</div><div class="status-line">'+esc(statusText||"Без статуса")+'</div><div class="muted small">'+roleLabel(profile.role||"none")+'</div></div></div><div class="section">Цвет имени</div><div class="colorgrid">'+palette.map(c=>'<button class="swatch '+(c===(profile.color||"#aec6e5")?'chosen':'')+'" data-color="'+c+'" style="background:'+c+'"></button>').join("")+'</div><div class="section">Рамка аватарки</div><div class="row">'+["none","silver","gold","neon"].map(f=>'<button class="secondary frame-choice" data-frame="'+f+'">'+({none:"Нет",silver:"Серебро",gold:"Золото",neon:"Неон"}[f])+'</button>').join("")+'</div><div class="section">Статус</div><input id="profilestatus" class="field" maxlength="48" placeholder="Например: На уроке" value="'+esc(statusText)+'"><button class="primary" id="savestyle">Сохранить оформление</button><button class="secondary" id="changeavatar" style="width:100%;margin-top:8px">Изменить аватар</button><input id="avatarfile" type="file" accept="image/*" class="hidden"><button class="secondary" id="renameprofile" style="width:100%;margin-top:9px">Изменить имя</button></div><div class="panel"><div class="row between"><b>Мои достижения</b><span class="pill">'+achievementItems.filter(a=>a.earned).length+'/'+achievementItems.length+'</span></div>'+achievementItems.map(a=>'<div class="achievement"><div class="achievement-icon">'+esc(a.icon)+'</div><div style="flex:1;min-width:0"><b>'+esc(a.title)+'</b><div class="muted small">'+esc(a.description)+'</div><div class="progress"><i style="width:'+Math.round((a.progress/Math.max(1,a.target))*100)+'%"></i></div></div><span class="pill">'+(a.earned?'✓':a.progress+'/'+a.target)+'</span></div>').join("")+'</div><div class="panel"><b>Устройство</b><div class="hint">ID: '+esc(device.slice(0,8))+'… · '+esc(navigator.userAgent.includes("iPhone")?"iPhone / PWA":"Android / Web")+'</div></div>';
+ document.querySelectorAll("[data-color]").forEach(b=>b.onclick=()=>updateProfile(profile.name,b.dataset.color));
+ document.querySelectorAll("[data-frame]").forEach(b=>b.onclick=()=>{profile.frame=b.dataset.frame;localStorage.setItem("sp_profile",JSON.stringify(profile));profileView()});
+ $("#savestyle").onclick=async()=>{try{const st=$("#profilestatus").value.trim();await api("rpc/chat_update_profile_style",{p_device_id:device,p_frame:profile.frame||"none",p_status:st});profile.status=st;localStorage.setItem("sp_profile",JSON.stringify(profile));await loadAchievements();profileView()}catch(e){alert(e.message)}};
+ $("#changeavatar").onclick=()=>$("#avatarfile").click();
+ $("#avatarfile").onchange=async e=>{const file=e.target.files[0];if(!file)return;const img=new Image(),url=URL.createObjectURL(file);img.onload=async()=>{const c=document.createElement("canvas");c.width=128;c.height=128;const x=c.getContext("2d"),s=Math.min(img.width,img.height);x.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,128,128);URL.revokeObjectURL(url);const data=c.toDataURL("image/jpeg",.68).split(",")[1];try{await api("rpc/chat_set_profile",{p_device_id:device,p_name:profile.name,p_avatar_data:data});profile.avatar=data;localStorage.setItem("sp_profile",JSON.stringify(profile));profileView()}catch(err){alert(err.message)}};img.src=url};
+ $("#renameprofile").onclick=()=>{const n=prompt("Новое имя",profile.name);if(n&&n.trim())updateProfile(n.trim(),profile.color||"#aec6e5")};
+}
+async function loadAchievements(){try{achievementItems=await api("rpc/device_get_achievements",{p_device_id:device})||[]}catch(e){achievementItems=[]}}
+async function notificationsView(){
+ try{notificationItems=await api("rpc/device_fetch_notifications_v2",{p_device_id:device})||[]}catch(e){main.innerHTML='<div class="section">Уведомления</div><div class="panel error">'+esc(e.message)+'</div>';return}
+ unreadCount=notificationItems.filter(n=>!n.is_read).length;updateBell();
+ main.innerHTML='<div class="row between"><div class="section">Уведомления</div><button class="secondary" id="readall">Прочитать все</button></div><div class="panel">'+(notificationItems.length?notificationItems.map(n=>'<div class="notice-item '+(!n.is_read?'unread':'')+'"><div class="row between"><div class="notice-title">'+esc(n.title)+'</div><span class="pill">'+({announcement:"Объявление",schedule:"Расписание",system:"Система"}[n.category]||"Уведомление")+'</span></div><div style="margin-top:7px;line-height:1.45">'+esc(n.message)+'</div><div class="notice-meta">'+new Date(n.created_at).toLocaleString("ru-RU")+'</div>'+(!n.is_read?'<button class="secondary" style="margin-top:8px" data-read="'+n.id+'">Отметить прочитанным</button>':'')+'</div>').join(""):'<div class="empty">Новых уведомлений нет</div>')+'</div>';
+ $("#readall").onclick=async()=>{await api("rpc/device_mark_all_notifications_read",{p_device_id:device});await notificationsView()};
+ main.onclick=async e=>{const b=e.target.closest("[data-read]");if(b){await api("rpc/device_mark_notification_read",{p_device_id:device,p_notification_id:Number(b.dataset.read)});await notificationsView()}};
+}
+function updateBell(){const b=$("#notificationBell");if(b)b.dataset.unread=unreadCount?String(unreadCount):""}
+async function refreshUnread(){try{const n=await api("rpc/device_fetch_notifications_v2",{p_device_id:device})||[];unreadCount=n.filter(x=>!x.is_read).length;updateBell()}catch(e){}}
+function settingsView(){
+ main.innerHTML='<div class="section">Ещё</div><div class="panel"><div class="action-grid"><button class="secondary" id="adminopen">⚙️ Админ-панель</button><button class="secondary" id="installhelp">＋ Установка</button></div><p class="hint">Общие данные для Android, iPhone и компьютера.</p></div><div class="panel"><b>Уведомления</b><div class="pref-row"><span>Объявления</span><input type="checkbox" id="pref-ann" '+(notificationPrefs.announcements?'checked':'')+'></div><div class="pref-row"><span>Изменения расписания</span><input type="checkbox" id="pref-sch" '+(notificationPrefs.schedule?'checked':'')+'></div><div class="pref-row"><span>Уведомления чата</span><input type="checkbox" id="pref-chat" '+(notificationPrefs.chat?'checked':'')+'></div><div class="pref-row"><span>Напоминать о начале урока</span><input type="checkbox" id="pref-rem" '+(notificationPrefs.reminders?'checked':'')+'></div><button class="secondary" id="notifpermission" style="width:100%;margin-top:12px">Разрешить системные уведомления</button><p class="hint">Напоминания срабатывают, пока приложение открыто. Для фоновых push-уведомлений потребуется отдельная настройка сервера.</p></div><div class="panel"><b>Настройки приложения</b><button class="secondary" id="reloadapp" style="width:100%;margin-top:10px">Проверить обновления</button></div>';
+ const save=()=>localStorage.setItem("sp_notification_prefs",JSON.stringify(notificationPrefs));
+ [["pref-ann","announcements"],["pref-sch","schedule"],["pref-chat","chat"],["pref-rem","reminders"]].forEach(([id,key])=>$("#"+id).onchange=e=>{notificationPrefs[key]=e.target.checked;save();if(key==="reminders"&&e.target.checked)requestNotifications()});
+ $("#notifpermission").onclick=requestNotifications;
+ $("#adminopen").onclick=()=>{let p=prompt("PIN администратора",adminPin);if(p===null)return;api("rpc/admin_validate_pin",{p_pin:p}).then(r=>{if(!r.valid)throw Error("Неверный PIN");adminPin=p;sessionStorage.setItem("sp_admin_pin",p);adminView()}).catch(e=>alert(e.message))};
+ $("#installhelp").onclick=()=>alert("iPhone: Safari → Поделиться → На экран Домой. Android: меню Chrome → Установить приложение.");
+ $("#reloadapp").onclick=async()=>{try{const regs=await navigator.serviceWorker.getRegistrations();await Promise.all(regs.map(r=>r.update()))}finally{location.reload()}};
+}
+async function requestNotifications(){if(!("Notification" in window)){alert("Системные уведомления не поддерживаются этим браузером");return}const p=await Notification.requestPermission();alert(p==="granted"?"Уведомления разрешены":"Разрешение не получено")}
+function checkLessonReminder(){
+ if(!notificationPrefs.reminders||!("Notification" in window)||Notification.permission!=="granted"||!days.length)return;
+ const i=today(),rows=dayRows(i),now=new Date(),minute=now.getHours()*60+now.getMinutes();
+ rows.forEach((r,n)=>{if(r.is_cancelled)return;const [s]=times(r,n),start=+s.slice(0,2)*60 + +s.slice(3,5);if(start-minute===5){const key=new Date().toDateString()+"-"+r.id;if(reminderSent===key)return;reminderSent=key;localStorage.setItem("sp_reminder_sent",key);new Notification("Через 5 минут урок",{body:r.replacement_subject||r.subject,icon:"./icon.svg"})}});
+}
+async function adminView(){
+ main.innerHTML='<div class="row between"><div class="section">Админ-панель</div><button class="secondary" id="adminback">Назад</button></div><div class="panel"><div class="eyebrow">АНАЛИТИКА УСТРОЙСТВ</div><div id="adminstats" class="headline">Загрузка…</div><div id="adminmodels" class="hint"></div><div id="adminerr" class="error"></div></div><div class="panel"><b>Роли пользователей</b><div id="adminusers" class="hint">Загружаем…</div></div><div class="panel"><b>Изменения расписания</b><div id="adminschedule" class="hint">Загружаем…</div></div><div class="panel"><b>Рассылка уведомления</b><input id="ntitle" class="field" maxlength="100" placeholder="Заголовок" style="margin-top:12px"><select id="ncategory" class="field" style="margin-top:9px"><option value="announcement">Объявление</option><option value="schedule">Расписание</option><option value="system">Системное</option></select><textarea id="nmessage" class="field" maxlength="1000" placeholder="Текст уведомления" style="margin-top:9px;min-height:90px"></textarea><button class="primary" id="sendnotice">Отправить всем</button><div id="noticeerr" class="hint"></div></div>';
+ $("#adminback").onclick=()=>{tab="settings";render()};
+ try{
+  const [stats,users,analytics,lessons]=await Promise.all([api("rpc/admin_dashboard_stats",{p_pin:adminPin}),api("rpc/admin_fetch_devices",{p_pin:adminPin}),api("rpc/admin_device_analytics",{p_pin:adminPin}),api("schedule_lessons?select=id,weekday,lesson_number,subject,is_cancelled,replacement_subject,schedule_note&order=weekday.asc,lesson_number.asc",null,"GET")]);
+  $("#adminstats").innerHTML='Всего: '+esc(analytics.total)+'<div class="muted small" style="font-weight:500;margin-top:7px">Активны 24 ч: '+esc(analytics.active_24h)+' · 7 дней: '+esc(analytics.active_7d)+'<br>iPhone/PWA: '+esc(analytics.ios)+' · Android: '+esc(analytics.android)+'<br>Неактивны 30+ дней: '+esc(analytics.inactive_30d)+'</div>';
+  $("#adminmodels").textContent=(analytics.models||[]).map(x=>x.model+": "+x.devices).join(" · ");
+  $("#adminusers").innerHTML=users.map(u=>'<div class="device-row"><div style="min-width:0"><b>'+esc(u.profile_name||u.device_name||"Без имени")+'</b><div class="muted small">'+esc(u.device_name)+' · '+esc(u.model||"")+'</div><div class="muted small">'+new Date(u.last_seen).toLocaleString("ru-RU")+'</div></div><select data-role-device="'+esc(u.device_id)+'"><option value="none">Ученик</option><option value="vip">VIP</option><option value="moderator">Модератор</option><option value="admin">Админ</option></select></div>').join("")||"Устройств пока нет";
+  users.forEach(u=>{const s=document.querySelector('[data-role-device="'+u.device_id+'"]');if(s){s.value=u.chat_role||"none";s.onchange=async()=>{try{await api("rpc/admin_set_chat_role",{p_pin:adminPin,p_device_id:u.device_id,p_role:s.value});alert("Роль обновлена")}catch(e){alert(e.message);s.value=u.chat_role||"none"}}}});
+  const dayNames=["Пн","Вт","Ср","Чт","Пт"];
+  $("#adminschedule").innerHTML=lessons.filter(l=>Number(l.weekday)<=5).map(l=>'<div class="device-row"><div style="min-width:0"><b>'+dayNames[l.weekday-1]+' · '+l.lesson_number+'. '+esc(l.subject)+'</b><div class="muted small">'+(l.is_cancelled?'Отменён':esc(l.replacement_subject||"По расписанию"))+'</div></div><button class="secondary" data-lesson="'+l.id+'" data-cancel="'+(l.is_cancelled?'1':'0')+'">Изменить</button></div>').join("");
+  $("#adminschedule").onclick=async e=>{const b=e.target.closest("[data-lesson]");if(!b)return;const cancelled=b.dataset.cancel!=="1",replacement=prompt("Новый предмет (оставь пустым, если без замены)","");const note=prompt("Примечание (необязательно)","");try{await api("rpc/admin_update_lesson_status",{p_pin:adminPin,p_lesson_id:b.dataset.lesson,p_is_cancelled:cancelled,p_replacement_subject:replacement||null,p_note:note||null});alert("Расписание обновлено");adminView()}catch(err){alert(err.message)}};
+ }catch(e){$("#adminerr").textContent=e.message}
+ $("#sendnotice").onclick=async()=>{try{const title=$("#ntitle").value.trim(),message=$("#nmessage").value.trim(),category=$("#ncategory").value;if(!title||!message)throw Error("Заполни заголовок и текст");const r=await api("rpc/admin_send_notification_v2",{p_pin:adminPin,p_title:title,p_message:message,p_category:category});$("#noticeerr").textContent="Отправлено. Получателей: "+r.recipients;$("#ntitle").value="";$("#nmessage").value=""}catch(e){$("#noticeerr").textContent=e.message}};
+}
+
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render();if(tab==="chat")loadChat()});
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.warn));
-init();setInterval(()=>{if(tab==="chat")loadChat()},12000);setInterval(()=>{if(tab==="today")todayView()},30000);
+init();setInterval(()=>{if(tab==="chat")loadChat()},12000);setInterval(()=>{if(tab==="today")todayView()},30000);setInterval(checkLessonReminder,30000);setInterval(refreshUnread,30000);$("#notificationBell").onclick=()=>notificationsView();
 </script></body></html>
