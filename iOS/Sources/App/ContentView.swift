@@ -18,23 +18,29 @@ struct ContentView: View {
     @StateObject private var store = ScheduleStore()
     @State private var selectedTab: AppTab = .today
     @State private var selectedDay = ScheduleStore.todayIndex
+    @State private var ambientShift = false
+    @Namespace private var tabNamespace
 
     private var accent: Color { mintAccent ? Color(red: 0.35, green: 1.0, blue: 0.72) : Color(red: 0.48, green: 0.68, blue: 1.0) }
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(red: 0.035, green: 0.075, blue: 0.075), Color(red: 0.025, green: 0.03, blue: 0.045), .black], startPoint: .topLeading, endPoint: .bottomTrailing)
+            LiquidBackdrop(accent: accent, shifted: ambientShift)
                 .ignoresSafeArea()
             VStack(spacing: 0) {
                 header
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 18) {
-                        switch selectedTab {
-                        case .today: todayScreen
-                        case .week: weekScreen
-                        case .settings: settingsScreen
-                        case .about: aboutScreen
+                        Group {
+                            switch selectedTab {
+                            case .today: todayScreen
+                            case .week: weekScreen
+                            case .settings: settingsScreen
+                            case .about: aboutScreen
+                            }
                         }
+                        .id(selectedTab)
+                        .transition(.opacity.combined(with: .scale(scale: 0.985)))
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 14)
@@ -44,7 +50,12 @@ struct ContentView: View {
             }
         }
         .tint(accent)
-        .animation(.spring(response: 0.38, dampingFraction: 0.86), value: selectedTab)
+        .animation(.spring(response: 0.48, dampingFraction: 0.88), value: selectedTab)
+        .onAppear {
+            withAnimation(.easeInOut(duration: 9).repeatForever(autoreverses: true)) {
+                ambientShift = true
+            }
+        }
         .task { await store.load() }
         .alert("Доступ ограничен", isPresented: $store.isBanned) {
             Button("Закрыть", role: .cancel) { }
@@ -63,7 +74,8 @@ struct ContentView: View {
             Image(systemName: "sparkles").font(.system(size: 18, weight: .semibold)).foregroundStyle(accent)
                 .frame(width: 46, height: 46)
                 .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().stroke(.white.opacity(0.13), lineWidth: 1))
+                .overlay(Circle().stroke(LinearGradient(colors: [.white.opacity(0.42), .white.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+                .shadow(color: accent.opacity(0.16), radius: 18, y: 7)
         }
         .padding(.horizontal, 22)
         .padding(.top, 10)
@@ -212,27 +224,88 @@ struct ContentView: View {
     private var tabBar: some View {
         HStack(spacing: 4) {
             ForEach(AppTab.allCases, id: \.self) { tab in
-                Button { selectedTab = tab } label: {
+                Button {
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) {
+                        selectedTab = tab
+                    }
+                } label: {
                     VStack(spacing: 5) {
                         Image(systemName: tab.symbol).font(.system(size: 17, weight: .semibold))
+                            .symbolEffect(.bounce, value: selectedTab == tab)
                         Text(tab.rawValue).font(.system(size: 10, weight: .semibold))
                     }
                     .foregroundStyle(selectedTab == tab ? accent : .white.opacity(0.48))
                     .frame(maxWidth: .infinity).padding(.vertical, 11)
-                    .background(selectedTab == tab ? accent.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 16))
-                }.buttonStyle(.plain)
+                    .background {
+                        if selectedTab == tab {
+                            RoundedRectangle(cornerRadius: 17, style: .continuous)
+                                .fill(.white.opacity(0.10))
+                                .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).stroke(.white.opacity(0.12), lineWidth: 1))
+                                .matchedGeometryEffect(id: "active-tab", in: tabNamespace)
+                        }
+                    }
+                }
+                .buttonStyle(SoftPressStyle())
             }
         }
         .padding(7)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 23))
-        .overlay(RoundedRectangle(cornerRadius: 23).stroke(.white.opacity(0.12), lineWidth: 1))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 25, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 25, style: .continuous).stroke(LinearGradient(colors: [.white.opacity(0.34), .white.opacity(0.05)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+        .shadow(color: .black.opacity(0.24), radius: 24, y: 10)
         .padding(.horizontal, 14).padding(.bottom, 6)
+    }
+}
+
+private struct LiquidBackdrop: View {
+    let accent: Color
+    let shifted: Bool
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [Color(red: 0.045, green: 0.065, blue: 0.095), Color(red: 0.018, green: 0.025, blue: 0.045), Color(red: 0.025, green: 0.03, blue: 0.055)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            Circle()
+                .fill(accent.opacity(0.22))
+                .frame(width: 330, height: 330)
+                .blur(radius: 86)
+                .offset(x: shifted ? 165 : 95, y: shifted ? -285 : -220)
+            Circle()
+                .fill(Color(red: 0.38, green: 0.48, blue: 1).opacity(0.13))
+                .frame(width: 300, height: 300)
+                .blur(radius: 92)
+                .offset(x: shifted ? -180 : -110, y: shifted ? 340 : 260)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+private struct SoftPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.965 : 1)
+            .opacity(configuration.isPressed ? 0.86 : 1)
+            .animation(.spring(response: 0.30, dampingFraction: 0.68), value: configuration.isPressed)
     }
 }
 
 private extension View {
     func glassCard(accent: Color) -> some View {
-        background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24))
-            .overlay(RoundedRectangle(cornerRadius: 24).stroke(accent.opacity(0.16), lineWidth: 1))
+        background {
+            RoundedRectangle(cornerRadius: 27, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 27, style: .continuous)
+                        .fill(LinearGradient(colors: [.white.opacity(0.075), .white.opacity(0.012), accent.opacity(0.035)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 27, style: .continuous)
+                .stroke(LinearGradient(colors: [.white.opacity(0.32), accent.opacity(0.12), .white.opacity(0.045)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.18), radius: 22, y: 9)
+        .shadow(color: accent.opacity(0.055), radius: 24, y: 5)
     }
 }

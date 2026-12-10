@@ -161,7 +161,7 @@ public class MainActivity extends Activity {
             d.setColor(Color.TRANSPARENT);
         } else {
             d = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{ alpha(mix(color, Color.WHITE, .07f), 214), alpha(color, 196) });
+                new int[]{ alpha(mix(color, Color.WHITE, .10f), 198), alpha(color, 164) });
         }
         d.setCornerRadius(dp(radius));
         if (stroke != 0) d.setStroke(dp(1), stroke);
@@ -173,13 +173,13 @@ public class MainActivity extends Activity {
         GradientDrawable fill = shape(base, 0, radius);
 
         GradientDrawable sheen = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{ Color.argb(glow ? 36 : 28, 255, 255, 255), Color.argb(0, 255, 255, 255) });
+            new int[]{ Color.argb(glow ? 44 : 34, 255, 255, 255), Color.argb(0, 255, 255, 255) });
         sheen.setCornerRadius(dp(radius));
 
         GradientDrawable rim = new GradientDrawable();
         rim.setColor(Color.TRANSPARENT);
         rim.setCornerRadius(dp(radius));
-        rim.setStroke(dp(1), Color.argb(glow ? 40 : 24, 235, 243, 255));
+        rim.setStroke(dp(1), Color.argb(glow ? 52 : 34, 235, 243, 255));
 
         if (!glow) return new LayerDrawable(new Drawable[]{ fill, sheen, rim });
 
@@ -287,13 +287,13 @@ public class MainActivity extends Activity {
         v.setOnTouchListener((view, e) -> {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
-                    view.animate().scaleX(.95f).scaleY(.95f).setDuration(110)
+                    view.animate().scaleX(.975f).scaleY(.975f).setDuration(160)
                         .setInterpolator(new DecelerateInterpolator()).start();
                     break;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
-                    view.animate().scaleX(1f).scaleY(1f).setDuration(260)
-                        .setInterpolator(new OvershootInterpolator(2.2f)).start();
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(340)
+                        .setInterpolator(new OvershootInterpolator(1.0f)).start();
                     break;
             }
             return false;
@@ -525,8 +525,8 @@ public class MainActivity extends Activity {
         boolean first = navShown < 0;
         if (navItemW > 0) {
             if (first) navIndicator.setTranslationX(page * navItemW);
-            else navIndicator.animate().translationX(page * navItemW).setDuration(420)
-                .setInterpolator(new OvershootInterpolator(.9f)).start();
+            else navIndicator.animate().translationX(page * navItemW).setDuration(480)
+                .setInterpolator(new OvershootInterpolator(.72f)).start();
         }
 
         for (int i = 0; i < 5; i++) {
@@ -538,8 +538,8 @@ public class MainActivity extends Activity {
             if (on && navShown != i && !first) {
                 navIcons[i].setScaleX(.78f);
                 navIcons[i].setScaleY(.78f);
-                navIcons[i].animate().scaleX(1f).scaleY(1f).setDuration(420)
-                    .setInterpolator(new OvershootInterpolator(2.4f)).start();
+                navIcons[i].animate().scaleX(1f).scaleY(1f).setDuration(460)
+                    .setInterpolator(new OvershootInterpolator(1.35f)).start();
             }
         }
         navShown = page;
@@ -556,9 +556,9 @@ public class MainActivity extends Activity {
 
         content.setAlpha(0f);
         content.setTranslationX(dir * dp(28));
-        content.setTranslationY(dir == 0 ? dp(10) : 0);
+        content.setTranslationY(dir == 0 ? dp(8) : 0);
         content.animate().alpha(1f).translationX(0).translationY(0)
-            .setDuration(300).setInterpolator(new DecelerateInterpolator(1.6f)).start();
+            .setDuration(380).setInterpolator(new DecelerateInterpolator(1.8f)).start();
 
         content.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override public boolean onPreDraw() {
@@ -573,10 +573,10 @@ public class MainActivity extends Activity {
                 for (int i = 0; i < n; i++) {
                     View c = target.getChildAt(i);
                     c.setAlpha(0f);
-                    c.setTranslationY(dp(18));
+                    c.setTranslationY(dp(14));
                     c.animate().alpha(1f).translationY(0)
-                        .setStartDelay(40L + i * 45L).setDuration(380)
-                        .setInterpolator(new DecelerateInterpolator(1.8f)).start();
+                        .setStartDelay(28L + i * 38L).setDuration(440)
+                        .setInterpolator(new DecelerateInterpolator(1.9f)).start();
                 }
                 return true;
             }
