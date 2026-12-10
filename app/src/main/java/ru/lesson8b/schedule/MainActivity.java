@@ -1678,14 +1678,16 @@ public class MainActivity extends Activity {
                 ? mix(surface, Color.rgb(232,180,93), .18f) : Color.rgb(31,40,56)));
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, -2, 1); bp.leftMargin = dp(9);
         int nameColor; try { nameColor=Color.parseColor(item.optString("profile_name_color","#AEC6E5")); } catch(Exception e){nameColor=accent;}
-        String author=item.optString("profile_name","Ученик")+(item.optBoolean("is_pinned",false)?"  📌":"");
+        String role=item.optString("chat_role","none");
+        String roleBadge="vip".equals(role)?"VIP":("moderator".equals(role)?"МОДЕРАТОР":("admin".equals(role)?"АДМИН":""));
+        String author=item.optString("profile_name","Ученик")+(roleBadge.isEmpty()?"":"  · "+roleBadge)+(item.optBoolean("is_pinned",false)?"  📌":"");
         bubble.addView(label(author,12,nameColor,true));
         String status=item.optString("profile_status","");
         if(!status.isEmpty()) { TextView st=label(status,10,muted,false); LinearLayout.LayoutParams sp=lp(-1,-2);sp.topMargin=dp(3);bubble.addView(st,sp); }
         long replyId=item.optLong("reply_to_id",0L);
         if(replyId>0){TextView rp=label("↪ "+item.optString("reply_preview","Ответ на сообщение"),10,muted,false);rp.setPadding(dp(8),dp(6),dp(8),dp(6));rp.setBackground(glassDrawable(9,alpha(accent,25)));LinearLayout.LayoutParams rpp=lp(-1,-2);rpp.topMargin=dp(6);bubble.addView(rp,rpp);}
         TextView body=label(item.optString("message",""),14,white,false);body.setMaxWidth(getResources().getDisplayMetrics().widthPixels-dp(115));body.setSingleLine(false);
-        LinearLayout.LayoutParams bodyP=lp(-1,-2);bodyP.topMargin=dp(6);bubble.addView(body,bodyP);
+        LinearLayout.LayoutParams bodyP=lp(-1,-2);bodyP.topMargin=dp(4);bubble.addView(body,bodyP);
         String time=item.optString("created_at","");if(time.length()>=16)time=time.substring(11,16);
         if(!item.isNull("edited_at")&&!item.optString("edited_at","").isEmpty())time+=" · изменено";
         TextView ts=label(time,9,muted,false);ts.setGravity(Gravity.RIGHT);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(3);bubble.addView(ts,tp);
@@ -1694,7 +1696,7 @@ public class MainActivity extends Activity {
         String[] emojis={"👍","❤️","😂","🔥","👏","😮"};
         for(String emoji:emojis){int count=0;boolean mine=false;if(reactions!=null)for(int i=0;i<reactions.length();i++){org.json.JSONObject r=reactions.optJSONObject(i);if(r!=null&&emoji.equals(r.optString("reaction"))){count=r.optInt("count",0);mine=r.optBoolean("mine",false);break;}}
             final long mid=item.optLong("id",0L);TextView react=label(emoji+(count>0?" "+count:""),10,mine?accent:muted,mine);react.setPadding(dp(6),dp(5),dp(6),dp(5));react.setBackground(glassDrawable(10,mine?alpha(accent,45):alpha(white,12)));LinearLayout.LayoutParams rp=lp(-2,-2);rp.rightMargin=dp(4);rr.addView(react,rp);react.setOnClickListener(v->toggleChatReaction(mid,emoji));}
-        LinearLayout.LayoutParams rlp=lp(-1,-2);rlp.topMargin=dp(3);bubble.addView(rr,rlp);
+        LinearLayout.LayoutParams rlp=lp(-1,-2);rlp.topMargin=dp(1);bubble.addView(rr,rlp);
 
         LinearLayout actions=row();
         addChatAction(actions,"Ответить",()->{replyToMessageId=item.optLong("id",0L);showChat(false);if(chatComposer!=null)chatComposer.requestFocus();});
@@ -1703,7 +1705,7 @@ public class MainActivity extends Activity {
         boolean deleted=!item.isNull("deleted_at")&&!item.optString("deleted_at","").isEmpty();
         if(mine&&!deleted){addChatAction(actions,"Изменить",()->editChatMessage(item));addChatAction(actions,"Удалить",()->deleteChatMessage(item.optLong("id",0L)));}
         addChatAction(actions,item.optBoolean("is_pinned",false)?"Открепить":"Закрепить",()->pinChatMessage(item.optLong("id",0L),item.optBoolean("is_pinned",false)));
-        LinearLayout.LayoutParams ap=lp(-1,-2);ap.topMargin=dp(3);bubble.addView(actions,ap);
+        LinearLayout.LayoutParams ap=lp(-1,-2);ap.topMargin=dp(1);bubble.addView(actions,ap);
         messageRow.addView(bubble,bp);LinearLayout.LayoutParams rowP=lp(-1,-2);rowP.topMargin=dp(6);chatMessages.addView(messageRow,rowP);
     }
 

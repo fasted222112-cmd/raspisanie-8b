@@ -15,6 +15,15 @@ create table if not exists public.app_devices (
   check (char_length(device_name) <= 120),
   check (char_length(app_version) <= 40)
 );
+
+-- Keep chat roles available on both fresh and already-existing installations.
+alter table public.app_devices
+  add column if not exists chat_role text not null default 'none',
+  add column if not exists is_chat_admin boolean not null default false;
+alter table public.app_devices
+  drop constraint if exists app_devices_chat_role_check,
+  add constraint app_devices_chat_role_check
+    check (chat_role in ('none','vip','moderator','admin'));
 create index if not exists app_devices_last_seen_idx on public.app_devices(last_seen desc);
 alter table public.app_devices enable row level security;
 revoke all on public.app_devices from anon, authenticated, public;
@@ -68,8 +77,8 @@ $$;
 
 create or replace function public.admin_set_chat_role(
   p_pin text, p_device_id uuid, p_role text
-) returns jsonb language plpgsql security definer set search_path = public, pg_temp
-as $
+) returns jsonb language plpgsql security definer set search_path = ''
+as $$
 declare d public.app_devices;
 begin
   if not public.admin_pin_valid(p_pin) then raise exception 'Неверный PIN'; end if;
@@ -80,13 +89,20 @@ begin
     where device_id=p_device_id
     returning * into d;
   if not found then raise exception 'Устройство не найдено'; end if;
+  -- Update historical message badges too, so a newly assigned role appears immediately.
+  update public.chat_messages
+     set chat_role=d.chat_role, is_chat_admin=d.is_chat_admin
+   where device_id=p_device_id;
   insert into public.admin_audit_log(action,device_id,details)
     values('CHAT_ROLE_SET',p_device_id,
       coalesce(d.profile_name,d.device_name)||' -> '||upper(p_role));
   return jsonb_build_object('device_id',d.device_id,'chat_role',d.chat_role,
     'is_chat_admin',d.is_chat_admin);
 end;
-$;
+$$;
+
+revoke all on function public.admin_set_chat_role(text,uuid,text) from public;
+grant execute on function public.admin_set_chat_role(text,uuid,text) to anon, authenticated;
 
 create or replace function public.admin_set_device_ban(
   p_pin text, p_device_id uuid, p_banned boolean,
