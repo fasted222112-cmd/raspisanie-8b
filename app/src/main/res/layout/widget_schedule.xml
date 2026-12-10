@@ -11,7 +11,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="ПОНЕДЕЛЬНИК"
-        android:textColor="#B2CFFF"
+        android:textColor="#B8CBE5"
         android:textSize="10sp"
         android:textStyle="bold"
         android:letterSpacing="0.12" />
@@ -21,7 +21,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:text="СЕЙЧАС · 1-Й УРОК"
-        android:textColor="#B9C9BE"
+        android:textColor="#AAB6C8"
         android:textSize="10sp"
         android:textStyle="bold" />
     <TextView
@@ -41,6 +41,6 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:text="До конца: 25 мин"
-        android:textColor="#8BFF4B"
+        android:textColor="#B8CBE5"
         android:textSize="12sp" />
 </LinearLayout>
