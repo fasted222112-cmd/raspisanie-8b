@@ -1019,6 +1019,7 @@ public class MainActivity extends Activity {
         selectedAccent = index;
         accent = accentColors[index];
         prefs.edit().putInt("accent_index", index).apply();
+        ScheduleWidgetProvider.refreshAll(this);
         updateNav();
         if (page == 0) showHome(false);
         else if (page == 1) showWeek(false);
@@ -1029,6 +1030,7 @@ public class MainActivity extends Activity {
     private void savePrefs() {
         prefs.edit().putBoolean("compact", compact)
                 .putInt("accent_index", selectedAccent).apply();
+        ScheduleWidgetProvider.refreshAll(this);
         updateNav();
         handler.postDelayed(() -> {
             if (page == 0) showHome(false);
