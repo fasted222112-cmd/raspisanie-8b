@@ -213,6 +213,20 @@ public class MainActivity extends Activity {
         content.addView(card,lp(-1,-2));space(content,14);
         TextView version=label("ВЕРСИЯ 1.1",10,muted,true);version.setGravity(Gravity.CENTER);content.addView(version);
     }
-    private void syncScheduleFromCloud(){\n        SupabaseClient.fetchSchedule("",new SupabaseClient.Callback<org.json.JSONArray>(){\n            @Override public void onSuccess(org.json.JSONArray rows){\n                java.util.ArrayList<String>[] subjects=new java.util.ArrayList[5];\n                java.util.ArrayList<String>[] starts=new java.util.ArrayList[5];\n                java.util.ArrayList<String>[] ends=new java.util.ArrayList[5];\n                for(int d=0;d<5;d++){subjects[d]=new java.util.ArrayList<>();starts[d]=new java.util.ArrayList<>();ends[d]=new java.util.ArrayList<>();}\n                for(int i=0;i<rows.length();i++)try{org.json.JSONObject r=rows.getJSONObject(i);int d=r.getInt("weekday")-1;if(d>=0&&d<5){while(subjects[d].size()<r.getInt("lesson_number")){subjects[d].add("");starts[d].add("08:00");ends[d].add("08:40");}int n=r.getInt("lesson_number")-1;subjects[d].set(n,r.getString("subject"));starts[d].set(n,r.optString("starts_at","08:00:00").substring(0,5));ends[d].set(n,r.optString("ends_at","08:40:00").substring(0,5));}}catch(Exception ignored){}\n                for(int d=0;d<5;d++){ScheduleData.DAYS[d]=subjects[d].toArray(new String[0]);ScheduleData.START_BY_DAY[d]=starts[d].toArray(new String[0]);ScheduleData.END_BY_DAY[d]=ends[d].toArray(new String[0]);}\n                if(page==0)showHome(false);else if(page==1)showWeek();\n            }\n            @Override public void onError(String error){}\n        });\n    }\n    @Override protected void onResume(){super.onResume();syncScheduleFromCloud();handler.removeCallbacks(ticker);handler.post(ticker);}
+    private void syncScheduleFromCloud(){
+        SupabaseClient.fetchSchedule("",new SupabaseClient.Callback<org.json.JSONArray>(){
+            @Override public void onSuccess(org.json.JSONArray rows){
+                java.util.ArrayList<String>[] subjects=new java.util.ArrayList[5];
+                java.util.ArrayList<String>[] starts=new java.util.ArrayList[5];
+                java.util.ArrayList<String>[] ends=new java.util.ArrayList[5];
+                for(int d=0;d<5;d++){subjects[d]=new java.util.ArrayList<>();starts[d]=new java.util.ArrayList<>();ends[d]=new java.util.ArrayList<>();}
+                for(int i=0;i<rows.length();i++)try{org.json.JSONObject r=rows.getJSONObject(i);int d=r.getInt("weekday")-1;if(d>=0&&d<5){while(subjects[d].size()<r.getInt("lesson_number")){subjects[d].add("");starts[d].add("08:00");ends[d].add("08:40");}int n=r.getInt("lesson_number")-1;subjects[d].set(n,r.getString("subject"));starts[d].set(n,r.optString("starts_at","08:00:00").substring(0,5));ends[d].set(n,r.optString("ends_at","08:40:00").substring(0,5));}}catch(Exception ignored){}
+                for(int d=0;d<5;d++){ScheduleData.DAYS[d]=subjects[d].toArray(new String[0]);ScheduleData.START_BY_DAY[d]=starts[d].toArray(new String[0]);ScheduleData.END_BY_DAY[d]=ends[d].toArray(new String[0]);}
+                if(page==0)showHome(false);else if(page==1)showWeek();
+            }
+            @Override public void onError(String error){}
+        });
+    }
+    @Override protected void onResume(){super.onResume();syncScheduleFromCloud();handler.removeCallbacks(ticker);handler.post(ticker);}
     @Override protected void onPause(){handler.removeCallbacks(ticker);super.onPause();}
 }
