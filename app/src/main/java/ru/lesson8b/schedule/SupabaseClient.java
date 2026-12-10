@@ -81,6 +81,58 @@ public final class SupabaseClient {
 
     private interface Work { JSONObject run() throws Exception; }
 
+
+    public static void validateAdminPin(String pin, Callback<Boolean> callback) {
+        run(() -> request("/rest/v1/rpc/admin_validate_pin", "POST", null,
+                new JSONObject().put("p_pin", pin)), new Callback<JSONObject>() {
+            @Override public void onSuccess(JSONObject value) {
+                callback.onSuccess(value.optBoolean("admin_validate_pin", value.optBoolean("data", false)));
+            }
+            @Override public void onError(String message) { callback.onError(message); }
+        });
+    }
+
+    public static void registerDevice(String id, String name, String manufacturer,
+                                      String model, String version, Callback<JSONObject> callback) {
+        run(() -> request("/rest/v1/rpc/device_ping", "POST", null,
+                new JSONObject().put("p_device_id", id).put("p_device_name", name)
+                        .put("p_manufacturer", manufacturer).put("p_model", model)
+                        .put("p_app_version", version)), callback);
+    }
+
+    public static void fetchAdminDevices(String pin, Callback<JSONArray> callback) {
+        run(() -> request("/rest/v1/rpc/admin_fetch_devices", "POST", null,
+                new JSONObject().put("p_pin", pin)), new Callback<JSONObject>() {
+            @Override public void onSuccess(JSONObject value) {
+                callback.onSuccess(value.optJSONArray("data") == null ? new JSONArray() : value.optJSONArray("data"));
+            }
+            @Override public void onError(String message) { callback.onError(message); }
+        });
+    }
+
+    public static void setDeviceBan(String pin, String deviceId, boolean banned,
+                                    String reason, Callback<JSONObject> callback) {
+        run(() -> request("/rest/v1/rpc/admin_set_device_ban", "POST", null,
+                new JSONObject().put("p_pin", pin).put("p_device_id", deviceId)
+                        .put("p_banned", banned).put("p_reason", reason)
+                        .put("p_banned_until", JSONObject.NULL)), callback);
+    }
+
+    public static void fetchAdminAudit(String pin, Callback<JSONArray> callback) {
+        run(() -> request("/rest/v1/rpc/admin_fetch_audit", "POST", null,
+                new JSONObject().put("p_pin", pin)), new Callback<JSONObject>() {
+            @Override public void onSuccess(JSONObject value) {
+                callback.onSuccess(value.optJSONArray("data") == null ? new JSONArray() : value.optJSONArray("data"));
+            }
+            @Override public void onError(String message) { callback.onError(message); }
+        });
+    }
+
+    public static void fetchAdminStats(String pin, Callback<JSONObject> callback) {
+        run(() -> request("/rest/v1/rpc/admin_dashboard_stats", "POST", null,
+                new JSONObject().put("p_pin", pin)), callback);
+    }
+
     public static void fetchAdminSchedule(String pin, Callback<JSONArray> callback) {
         run(() -> request("/rest/v1/rpc/admin_fetch_schedule", "POST", null,
                 new JSONObject().put("p_pin", pin)), new Callback<JSONObject>() {
