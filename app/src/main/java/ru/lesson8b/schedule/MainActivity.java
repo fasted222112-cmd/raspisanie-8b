@@ -1906,9 +1906,133 @@ public class MainActivity extends Activity {
         timeParams.topMargin = dp(5);
         bubble.addView(timestamp, timeParams);
         messageRow.addView(bubble, bubbleParams);
+        long messageId = item.optLong("id", 0L);
+        long replyId = item.optLong("reply_to_id", 0L);
+        if (replyId > 0) {
+            TextView reply = label("↪ " + item.optString("reply_preview", "Ответ на сообщение"), 10, muted, false);
+            LinearLayout.LayoutParams rp = lp(-1, -2); rp.topMargin = dp(5); bubble.addView(reply, 1, rp);
+        }
+        org.json.JSONArray reactions = item.optJSONArray("reactions");
+        if (reactions != null) {
+            LinearLayout reactionRow = row(); reactionRow.setPadding(0, dp(7), 0, 0);
+            for (int ri = 0; ri < reactions.length(); ri++) {
+                org.json.JSONObject reaction = reactions.optJSONObject(ri); if (reaction == null) continue;
+                String emoji = reaction.optString("reaction", "👍");
+                TextView chip = label(emoji + " " + reaction.optInt("count"), 10, reaction.optBoolean("mine") ? accent : muted, true);
+                chip.setPadding(dp(7), dp(4), dp(7), dp(4));
+                chip.setOnClickListener(v -> toggleChatReaction(messageId, emoji));
+                LinearLayout.LayoutParams cp = lp(-2, -2); cp.rightMargin = dp(5); reactionRow.addView(chip, cp);
+            }
+            if (reactionRow.getChildCount() > 0) bubble.addView(reactionRow);
+        }
+        if (item.optBoolean("is_pinned", false)) {
+            TextView pinned = label("📌 Закреплено", 9, Color.rgb(232,180,93), true);
+            LinearLayout.LayoutParams pp = lp(-1, -2); pp.topMargin = dp(4); bubble.addView(pinned, pp);
+        }
         LinearLayout.LayoutParams rowParams = lp(-1, -2);
         rowParams.topMargin = dp(8);
         chatMessages.addView(messageRow, rowParams);
+        messageRow.setOnLongClickListener(v -> { showChatMessageActions(item); return true; });
+    }
+
+    private String currentDeviceId() {
+        return getSharedPreferences("device_identity", MODE_PRIVATE).getString("device_id", "");
+    }
+
+    private void toggleChatReaction(long messageId, String emoji) {
+        SupabaseClient.chatToggleReaction(currentDeviceId(), messageId, emoji, new SupabaseClient.Callback<org.json.JSONObject>() {
+            @Override public void onSuccess(org.json.JSONObject result) { showChat(false); }
+            @Override public void onError(String error) { android.widget.Toast.makeText(MainActivity.this, error, android.widget.Toast.LENGTH_LONG).show(); }
+        });
+    }
+
+    private void showChatMessageActions(org.json.JSONObject item) {
+        long id = item.optLong("id", 0L);
+        boolean mine = currentDeviceId().equals(item.optString("device_id", ""));
+        boolean deleted = item.optString("deleted_at", "").length() > 0;
+        java.util.ArrayList<String> actions = new java.util.ArrayList<>();
+        actions.add("Ответить"); actions.add("Поставить реакцию");
+        if (mine && !deleted) { actions.add("Изменить сообщение"); actions.add("Удалить сообщение"); }
+        actions.add(item.optBoolean("is_pinned", false) ? "Открепить сообщение (PIN)" : "Закрепить сообщение (PIN)");
+        new android.app.AlertDialog.Builder(this).setTitle("Сообщение").setItems(actions.toArray(new String[0]), (dialog, which) -> {
+            String action = actions.get(which);
+            if (action.equals("Ответить")) {
+                chatReplyToId = id;
+                if (chatReplyHint != null) { chatReplyHint.setText("Ответ на сообщение #" + id + " · нажми, чтобы отменить"); chatReplyHint.setVisibility(View.VISIBLE); }
+                if (chatComposer != null) chatComposer.requestFocus();
+            } else if (action.equals("Поставить реакцию")) {
+                String[] emojis = {"👍","❤️","😂","🔥","👏","😮"};
+                new android.app.AlertDialog.Builder(this).setTitle("Реакция").setItems(emojis, (d, index) -> toggleChatReaction(id, emojis[index])).show();
+            } else if (action.equals("Изменить сообщение")) {
+                EditText input = new EditText(this); input.setText(item.optString("message", "")); input.setMinLines(2);
+                new android.app.AlertDialog.Builder(this).setTitle("Изменить").setView(input).setNegativeButton("Отмена", null)
+                    .setPositiveButton("Сохранить", (d, w) -> SupabaseClient.chatEditMessage(currentDeviceId(), id, input.getText().toString().trim(), new SupabaseClient.Callback<org.json.JSONObject>() {
+                        @Override public void onSuccess(org.json.JSONObject result) { showChat(false); }
+                        @Override public void onError(String error) { android.widget.Toast.makeText(MainActivity.this, error, android.widget.Toast.LENGTH_LONG).show(); }
+                    })).show();
+            } else if (action.equals("Удалить сообщение")) {
+                new android.app.AlertDialog.Builder(this).setMessage("Удалить это сообщение?").setNegativeButton("Нет", null)
+                    .setPositiveButton("Удалить", (d, w) -> SupabaseClient.chatDeleteMessage(currentDeviceId(), id, new SupabaseClient.Callback<org.json.JSONObject>() {
+                        @Override public void onSuccess(org.json.JSONObject result) { showChat(false); }
+                        @Override public void onError(String error) { android.widget.Toast.makeText(MainActivity.this, error, android.widget.Toast.LENGTH_LONG).show(); }
+                    })).show();
+            } else {
+                EditText pin = new EditText(this); pin.setSingleLine(true); pin.setHint("PIN администратора"); pin.setInputType(2);
+                new android.app.AlertDialog.Builder(this).setTitle("PIN администратора").setView(pin).setNegativeButton("Отмена", null)
+                    .setPositiveButton("Продолжить", (d, w) -> SupabaseClient.chatPinMessage(pin.getText().toString(), id, !item.optBoolean("is_pinned", false), new SupabaseClient.Callback<org.json.JSONObject>() {
+                        @Override public void onSuccess(org.json.JSONObject result) { showChat(false); }
+                        @Override public void onError(String error) { android.widget.Toast.makeText(MainActivity.this, error, android.widget.Toast.LENGTH_LONG).show(); }
+                    })).show();
+            }
+        }).show();
+    }
+
+    private void showProfileStyleDialog() {
+        String[] frames = {"Без рамки","Серебряная","Золотая","Неоновая"};
+        String[] keys = {"none","silver","gold","neon"};
+        new android.app.AlertDialog.Builder(this).setTitle("Рамка аватарки").setItems(frames, (d, which) -> {
+            EditText status = new EditText(this); status.setSingleLine(true); status.setHint("Статус до 48 символов");
+            status.setText(getSharedPreferences("student_profile", MODE_PRIVATE).getString("profile_status", ""));
+            new android.app.AlertDialog.Builder(this).setTitle("Статус профиля").setView(status).setNegativeButton("Отмена", null)
+                .setPositiveButton("Сохранить", (dialog, w) -> SupabaseClient.updateProfileStyle(currentDeviceId(), keys[which], status.getText().toString().trim(), new SupabaseClient.Callback<org.json.JSONObject>() {
+                    @Override public void onSuccess(org.json.JSONObject result) {
+                        getSharedPreferences("student_profile", MODE_PRIVATE).edit().putString("profile_frame",keys[which]).putString("profile_status",status.getText().toString().trim()).apply();
+                        android.widget.Toast.makeText(MainActivity.this, "Оформление сохранено", android.widget.Toast.LENGTH_SHORT).show();
+                        if(page==2)showSettings(false);
+                    }
+                    @Override public void onError(String error) { android.widget.Toast.makeText(MainActivity.this,error,android.widget.Toast.LENGTH_LONG).show(); }
+                })).show();
+        }).show();
+    }
+
+    private void showAchievements() {
+        SupabaseClient.fetchAchievements(currentDeviceId(), new SupabaseClient.Callback<org.json.JSONArray>() {
+            @Override public void onSuccess(org.json.JSONArray rows) {
+                StringBuilder out = new StringBuilder();
+                for(int i=0;i<rows.length();i++){org.json.JSONObject a=rows.optJSONObject(i);if(a==null)continue;
+                    out.append(a.optString("icon","🏅")).append(" ").append(a.optString("title")).append(a.optBoolean("earned")?" ✓":"")
+                       .append("\\n").append(a.optString("description")).append(" · ").append(a.optInt("progress")).append("/").append(a.optInt("target")).append("\\n\\n");}
+                new android.app.AlertDialog.Builder(MainActivity.this).setTitle("Мои достижения").setMessage(out.length()==0?"Пока нет достижений":out.toString()).setPositiveButton("Закрыть",null).show();
+            }
+            @Override public void onError(String error){android.widget.Toast.makeText(MainActivity.this,error,android.widget.Toast.LENGTH_LONG).show();}
+        });
+    }
+
+    private void showNotificationCenter() {
+        SupabaseClient.fetchNotificationsV2(currentDeviceId(), new SupabaseClient.Callback<org.json.JSONArray>() {
+            @Override public void onSuccess(org.json.JSONArray rows) {
+                String[] labels = new String[rows.length()]; long[] ids = new long[rows.length()];
+                for(int i=0;i<rows.length();i++){org.json.JSONObject n=rows.optJSONObject(i);if(n==null)continue;ids[i]=n.optLong("id");labels[i]=(n.optBoolean("is_read")?"":"● ")+n.optString("title")+"\\n"+n.optString("message");}
+                new android.app.AlertDialog.Builder(MainActivity.this).setTitle("Уведомления").setItems(labels,(d,which)->SupabaseClient.markNotificationRead(currentDeviceId(),ids[which],new SupabaseClient.Callback<org.json.JSONObject>(){
+                    @Override public void onSuccess(org.json.JSONObject result){showNotificationCenter();}
+                    @Override public void onError(String error){android.widget.Toast.makeText(MainActivity.this,error,android.widget.Toast.LENGTH_LONG).show();}
+                })).setNeutralButton("Прочитать всё",(d,w)->SupabaseClient.markAllNotificationsRead(currentDeviceId(),new SupabaseClient.Callback<org.json.JSONObject>(){
+                    @Override public void onSuccess(org.json.JSONObject result){showNotificationCenter();}
+                    @Override public void onError(String error){android.widget.Toast.makeText(MainActivity.this,error,android.widget.Toast.LENGTH_LONG).show();}
+                })).setNegativeButton("Закрыть",null).show();
+            }
+            @Override public void onError(String error){android.widget.Toast.makeText(MainActivity.this,error,android.widget.Toast.LENGTH_LONG).show();}
+        });
     }
 
     private void syncScheduleFromCloud(){
