@@ -131,6 +131,40 @@ public final class SupabaseClient {
         });
     }
 
+    public static void chatFetchMessagesV2(String deviceId,long afterId,Callback<JSONArray> callback){
+        run(()->request("/rest/v1/rpc/chat_fetch_messages_v2","POST",null,new JSONObject().put("p_device_id",deviceId).put("p_after_id",afterId)),new Callback<JSONObject>(){
+            @Override public void onSuccess(JSONObject value){JSONArray rows=value.optJSONArray("data");if(rows==null)rows=new JSONArray();JSONArray ordered=new JSONArray();for(int i=rows.length()-1;i>=0;i--)ordered.put(rows.opt(i));callback.onSuccess(ordered);}
+            @Override public void onError(String message){callback.onError(message);}
+        });
+    }
+    public static void chatSendMessageV2(String id,String message,long reply,Callback<JSONObject> cb){
+        run(()->request("/rest/v1/rpc/chat_send_message_v2","POST",null,new JSONObject().put("p_device_id",id).put("p_message",message).put("p_reply_to_id",reply>0?reply:JSONObject.NULL)),cb);
+    }
+    public static void chatToggleReaction(String id,long message,String reaction,Callback<JSONObject> cb){
+        run(()->request("/rest/v1/rpc/chat_toggle_reaction","POST",null,new JSONObject().put("p_device_id",id).put("p_message_id",message).put("p_reaction",reaction)),cb);
+    }
+    public static void chatEditMessage(String id,long message,String text,Callback<JSONObject> cb){
+        run(()->request("/rest/v1/rpc/chat_edit_message","POST",null,new JSONObject().put("p_device_id",id).put("p_message_id",message).put("p_message",text)),cb);
+    }
+    public static void chatDeleteMessage(String id,long message,Callback<JSONObject> cb){
+        run(()->request("/rest/v1/rpc/chat_delete_message","POST",null,new JSONObject().put("p_device_id",id).put("p_message_id",message)),cb);
+    }
+    public static void adminPinChatMessage(String pin,long message,boolean pinned,Callback<JSONObject> cb){
+        run(()->request("/rest/v1/rpc/admin_pin_chat_message","POST",null,new JSONObject().put("p_pin",pin).put("p_message_id",message).put("p_pinned",pinned)),cb);
+    }
+    public static void chatUpdateProfile(String id,String name,String color,Callback<JSONObject> cb){
+        run(()->request("/rest/v1/rpc/chat_update_profile","POST",null,new JSONObject().put("p_device_id",id).put("p_name",name).put("p_name_color",color)),cb);
+    }
+    public static void deviceGetProfile(String id,Callback<JSONObject> cb){
+        run(()->request("/rest/v1/rpc/device_get_profile","POST",null,new JSONObject().put("p_device_id",id)),cb);
+    }
+    public static void deviceGetAchievements(String id,Callback<JSONArray> cb){
+        run(()->request("/rest/v1/rpc/device_get_achievements","POST",null,new JSONObject().put("p_device_id",id)),new Callback<JSONObject>(){
+            @Override public void onSuccess(JSONObject value){cb.onSuccess(value.optJSONArray("data")==null?new JSONArray():value.optJSONArray("data"));}
+            @Override public void onError(String message){cb.onError(message);}
+        });
+    }
+
     public static void registerDevice(String id, String name, String manufacturer,
                                       String model, String version, Callback<JSONObject> callback) {
         run(() -> request("/rest/v1/rpc/device_ping", "POST", null,
