@@ -80,6 +80,7 @@ public class MainActivity extends Activity {
     private int navShown = -1, navItemW = 0, slideDir = 0, backdropAccent = 0;
     private boolean compact;
     private int selectedAccent;
+    private int selectedNameColor = Color.rgb(174, 198, 229);
     private SharedPreferences prefs;
 
     private final String[] accentNames = {
@@ -120,6 +121,10 @@ public class MainActivity extends Activity {
         selectedAccent = Math.max(0, Math.min(accentColors.length - 1,
                 prefs.getInt("accent_index", 9)));
         accent = accentColors[selectedAccent];
+        try {
+            selectedNameColor = Color.parseColor(getSharedPreferences("student_profile", MODE_PRIVATE)
+                    .getString("profile_name_color", "#AEC6E5"));
+        } catch (Exception ignored) { selectedNameColor = accentColors[9]; }
         getWindow().setStatusBarColor(bg);
         getWindow().setNavigationBarColor(bg);
         getWindow().getDecorView().setSystemUiVisibility(0);
@@ -882,6 +887,15 @@ public class MainActivity extends Activity {
         addAccentPalette(colorsGroup);
         put(list, colorsGroup, 10);
 
+        put(list, sectionLabel("Профиль"), 26);
+        LinearLayout profileGroup = group();
+        String currentProfileName = getSharedPreferences("student_profile", MODE_PRIVATE)
+                .getString("profile_name", "Ученик");
+        addActionRow(profileGroup, "Изменить имя", currentProfileName, "✎", v -> showEditProfileNameDialog());
+        divider(profileGroup);
+        addNameColorPalette(profileGroup);
+        put(list, profileGroup, 10);
+
         LinearLayout g1 = group();
         addToggle(g1, "Компактные уроки", "Показывать расписание плотнее", compact, v -> {
             compact = v;
@@ -1060,6 +1074,128 @@ public class MainActivity extends Activity {
             rowLp.rightMargin = dp(8);
             box.addView(colorRow, rowLp);
         }
+    }
+
+    private void addNameColorPalette(LinearLayout box) {
+        LinearLayout heading = column();
+        heading.setPadding(dp(14), dp(13), dp(14), dp(8));
+        heading.addView(label("Цвет имени в чате", 15, white, true), lp(-2, -2));
+        LinearLayout.LayoutParams hint = lp(-2, -2);
+        hint.topMargin = dp(4);
+        heading.addView(label("Меняет только цвет твоего имени, не весь интерфейс", 11, muted, false), hint);
+        box.addView(heading, lp(-1, -2));
+
+        for (int rowIndex = 0; rowIndex < 2; rowIndex++) {
+            LinearLayout colorRow = row();
+            colorRow.setGravity(Gravity.CENTER);
+            for (int col = 0; col < 5; col++) {
+                final int index = rowIndex * 5 + col;
+                final int color = accentColors[index];
+                LinearLayout item = column();
+                item.setGravity(Gravity.CENTER);
+                item.setPadding(dp(2), dp(8), dp(2), dp(9));
+                FrameLayout swatch = new FrameLayout(this);
+                GradientDrawable ring = oval(Color.TRANSPARENT);
+                boolean selected = selectedNameColor == color;
+                ring.setStroke(dp(selected ? 2 : 1), alpha(white, selected ? 230 : 48));
+                swatch.setBackground(ring);
+                swatch.setPadding(dp(4), dp(4), dp(4), dp(4));
+                View dot = new View(this);
+                dot.setBackground(oval(color));
+                swatch.addView(dot, new FrameLayout.LayoutParams(-1, -1));
+                if (selected) {
+                    TextView check = label("✓", 16, Color.WHITE, true);
+                    check.setGravity(Gravity.CENTER);
+                    swatch.addView(check, new FrameLayout.LayoutParams(-1, -1));
+                }
+                item.addView(swatch, lp(38, 38));
+                TextView name = label(accentNames[index], 9, selected ? white : muted, selected);
+                name.setGravity(Gravity.CENTER);
+                name.setMaxLines(1);
+                LinearLayout.LayoutParams nameLp = lp(-1, -2);
+                nameLp.topMargin = dp(6);
+                item.addView(name, nameLp);
+                item.setOnClickListener(v -> saveProfileNameColor(color));
+                press(item);
+                colorRow.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
+            }
+            LinearLayout.LayoutParams rowLp = lp(-1, -2);
+            rowLp.leftMargin = dp(8);
+            rowLp.rightMargin = dp(8);
+            box.addView(colorRow, rowLp);
+        }
+    }
+
+    private String profileNameColorHex(int color) {
+        return String.format(Locale.ROOT, "#%06X", (0xFFFFFF & color));
+    }
+
+    private void saveProfileNameColor(int color) {
+        String deviceId = getSharedPreferences("device_identity", MODE_PRIVATE).getString("device_id", "");
+        String name = getSharedPreferences("student_profile", MODE_PRIVATE).getString("profile_name", "").trim();
+        if (deviceId.isEmpty() || name.isEmpty()) return;
+        SupabaseClient.chatUpdateProfile(deviceId, name, profileNameColorHex(color),
+                new SupabaseClient.Callback<org.json.JSONObject>() {
+            @Override public void onSuccess(org.json.JSONObject result) {
+                selectedNameColor = color;
+                getSharedPreferences("student_profile", MODE_PRIVATE).edit()
+                        .putString("profile_name_color", profileNameColorHex(color)).apply();
+                if (page == 2) showSettings(false);
+                android.widget.Toast.makeText(MainActivity.this, "Цвет имени изменён", android.widget.Toast.LENGTH_SHORT).show();
+            }
+            @Override public void onError(String error) {
+                android.widget.Toast.makeText(MainActivity.this, error, android.widget.Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void showEditProfileNameDialog() {
+        String currentName = getSharedPreferences("student_profile", MODE_PRIVATE).getString("profile_name", "");
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setText(currentName);
+        input.setSelectAllOnFocus(true);
+        input.setTextColor(white);
+        input.setHintTextColor(muted);
+        input.setHint("Твоё имя");
+        input.setPadding(dp(14), dp(12), dp(14), dp(12));
+        input.setBackground(glassDrawable(16, surface));
+        LinearLayout panel = column();
+        panel.setPadding(dp(8), dp(8), dp(8), dp(4));
+        panel.addView(label("Имя должно быть уникальным и содержать от 2 до 24 символов.", 12, muted, false));
+        LinearLayout.LayoutParams inputParams = lp(-1, dp(52));
+        inputParams.topMargin = dp(12);
+        panel.addView(input, inputParams);
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+                .setTitle("Изменить имя")
+                .setView(panel)
+                .setPositiveButton("Сохранить", null)
+                .setNegativeButton("Отмена", null)
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String newName = input.getText().toString().trim().replaceAll("\\s+", " ");
+            if (newName.length() < 2 || newName.length() > 24) {
+                input.setError("От 2 до 24 символов");
+                return;
+            }
+            String deviceId = getSharedPreferences("device_identity", MODE_PRIVATE).getString("device_id", "");
+            String colorHex = profileNameColorHex(selectedNameColor);
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+            SupabaseClient.chatUpdateProfile(deviceId, newName, colorHex,
+                    new SupabaseClient.Callback<org.json.JSONObject>() {
+                @Override public void onSuccess(org.json.JSONObject result) {
+                    getSharedPreferences("student_profile", MODE_PRIVATE).edit().putString("profile_name", newName).apply();
+                    dialog.dismiss();
+                    if (page == 2) showSettings(false);
+                    android.widget.Toast.makeText(MainActivity.this, "Имя изменено", android.widget.Toast.LENGTH_SHORT).show();
+                }
+                @Override public void onError(String error) {
+                    dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+                    input.setError(error);
+                }
+            });
+        }));
+        dialog.show();
     }
 
     private void selectAccent(int index) {
@@ -1531,11 +1667,6 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams titleParams = lp(-2, -2);
         titleParams.topMargin = dp(8);
         list.addView(display("Чат", 36, white), titleParams);
-        TextView hint = label("Пиши одноклассникам — будь вежливым.", 12, muted, false);
-        LinearLayout.LayoutParams hintParams = lp(-1, -2);
-        hintParams.topMargin = dp(5);
-        list.addView(hint, hintParams);
-
         chatScroll = new android.widget.ScrollView(this);
         chatScroll.setFillViewport(false);
         chatScroll.setVerticalScrollBarEnabled(false);
@@ -1573,11 +1704,6 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams composerParams = lp(-1, -2);
         composerParams.topMargin = dp(12);
         list.addView(composer, composerParams);
-
-        TextView footer = label("Не отправляй личные данные и не оскорбляй других.", 10, muted, false);
-        LinearLayout.LayoutParams footerParams = lp(-1, -2);
-        footerParams.topMargin = dp(8);
-        list.addView(footer, footerParams);
 
         fetchChatMessages(true);
         handler.postDelayed(chatTicker, 4000L);
@@ -1716,7 +1842,10 @@ public class MainActivity extends Activity {
         bubbleParams.leftMargin = dp(9);
         LinearLayout senderLine = row();
         senderLine.setGravity(Gravity.CENTER_VERTICAL);
-        senderLine.addView(label(item.optString("profile_name", "Ученик"), 12, accent, true));
+        int senderNameColor = accent;
+        try { senderNameColor = Color.parseColor(item.optString("profile_name_color", "#AEC6E5")); }
+        catch (Exception ignored) {}
+        senderLine.addView(label(item.optString("profile_name", "Ученик"), 12, senderNameColor, true));
         if (item.optBoolean("is_chat_admin", false)) {
             TextView adminBadge = label("АДМИН", 9, Color.WHITE, true);
             adminBadge.setPadding(dp(6), dp(3), dp(6), dp(3));
