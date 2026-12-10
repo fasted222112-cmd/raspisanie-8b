@@ -1682,7 +1682,7 @@ public class MainActivity extends Activity {
                 avatarUploadBlocked=p.optBoolean("avatar_upload_blocked",false);
                 profileNameColor=p.optString("profile_name_color","#AEC6E5");
                 profileFrame=p.optString("profile_frame","none");profileStatus=p.optString("profile_status","");
-                if(page==3)showSettings(false);
+                if(page==2)showSettings(false);
             }
             @Override public void onError(String e){android.util.Log.w("Profile",e);}
         });
