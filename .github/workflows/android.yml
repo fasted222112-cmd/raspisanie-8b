@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "release/android-v*" ]
     tags:
       - "android-v*"
   workflow_dispatch:
@@ -66,6 +66,8 @@ jobs:
           fi
           if [[ "$GITHUB_REF" == refs/tags/android-v* ]]; then
             VERSION_NAME="${GITHUB_REF_NAME#android-v}"
+          elif [[ "$GITHUB_REF" == refs/heads/release/android-v* ]]; then
+            VERSION_NAME="${GITHUB_REF_NAME#release/android-v}"
           else
             VERSION_NAME="1.0.0"
           fi
@@ -85,8 +87,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG="$GITHUB_REF_NAME"
-          VERSION="${TAG#android-v}"
+          if [[ "$GITHUB_REF" == refs/tags/android-v* ]]; then
+            TAG="$GITHUB_REF_NAME"
+            VERSION="${TAG#android-v}"
+          else
+            VERSION="${GITHUB_REF_NAME#release/android-v}"
+            TAG="v$VERSION"
+          fi
           gh release create "$TAG" app/build/outputs/apk/release/app-release.apk \
+            --target "$GITHUB_SHA" \
             --title "Расписание 8Б Android $VERSION" \
             --notes "Новая версия Android-приложения Расписание 8Б."
