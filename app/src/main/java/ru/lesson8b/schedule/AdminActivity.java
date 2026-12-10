@@ -350,6 +350,7 @@ public class AdminActivity extends Activity {
                     details.append("\n").append(i+1).append(". ").append(name)
                             .append("\n   Производитель: ").append(key)
                             .append("\n   Модель: ").append(model.isEmpty()?"не указана":model)
+                            .append("\n   ID установки: ").append(d.optString("device_id","не указан"))
                             .append("\n   Последняя активность: ").append(d.optString("last_seen","—"))
                             .append("\n");
                 }
