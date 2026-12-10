@@ -69,7 +69,7 @@ jobs:
           elif [[ "$GITHUB_REF" == refs/heads/release/android-v* ]]; then
             VERSION_NAME="${GITHUB_REF_NAME#release/android-v}"
           else
-            VERSION_NAME="1.0.0"
+            VERSION_NAME="1.0.1"
           fi
           gradle --no-daemon assembleRelease -PversionCode=${{ github.run_number }} -PversionName="$VERSION_NAME"
 
