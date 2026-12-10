@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("appearance", MODE_PRIVATE);
         brightAccent = prefs.getBoolean("bright", false);
         compact = prefs.getBoolean("compact", false);
-        accent = brightAccent ? Color.rgb(169, 225, 211) : Color.rgb(178, 207, 255);
+        accent = brightAccent ? Color.rgb(215, 224, 239) : Color.rgb(174, 198, 229);
         getWindow().setStatusBarColor(bg);
         getWindow().setNavigationBarColor(bg);
         getWindow().getDecorView().setSystemUiVisibility(0);
@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
             LinearLayout item=column(); item.setGravity(Gravity.CENTER);
             TextView tx=label(icons[i]+"  "+names[i],11,page==i?accent:muted,true);
             tx.setGravity(Gravity.CENTER); item.addView(tx);
-            if(page==i) { item.setBackground(shape(Color.rgb(45,59,80),Color.argb(65,190,215,255),18)); }
+            if(page==i) { item.setBackground(shape(Color.rgb(43,54,72),Color.argb(65,210,222,242),18)); }
             item.setOnClickListener(v->{page=index; updateNav(); if(index==0)showHome(true); else if(index==1)showWeek(); else if(index==2)showSettings(); else showAbout();});
             nav.addView(item,new LinearLayout.LayoutParams(0,-1,1));
         }
@@ -120,7 +120,7 @@ public class MainActivity extends Activity {
         hero.addView(label(ScheduleData.currentSubject(day,now),25,white,true)); space(hero,7);
         hero.addView(label(ScheduleData.statusNow(day,now),13,muted,false)); space(hero,15);
         TextView remain=label(ScheduleData.remaining(day,now),13,accent,true);
-        remain.setPadding(dp(11),dp(8),dp(11),dp(8)); remain.setBackground(shape(Color.rgb(42,59,80),Color.argb(55,190,215,255),14)); hero.addView(remain);
+        remain.setPadding(dp(11),dp(8),dp(11),dp(8)); remain.setBackground(shape(Color.rgb(40,52,70),Color.argb(55,210,222,242),14)); hero.addView(remain);
         content.addView(hero,lp(-1,-2));
         LinearLayout top=row(); top.setGravity(Gravity.CENTER_VERTICAL);
         TextView heading=label("ТВОИ УРОКИ",12,white,true); top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
         for(int i=0;i<subjects.length;i++) {
             final int n=i;
             LinearLayout item=row(); item.setPadding(dp(14),dp(compact?10:13),dp(14),dp(compact?10:13));
-            item.setBackground(shape(isCurrent(day,i)?Color.rgb(40,56,78):Color.rgb(27,36,51),isCurrent(day,i)?accent:Color.argb(42,235,243,255),18));
+            item.setBackground(shape(isCurrent(day,i)?Color.rgb(43,56,76):Color.rgb(27,35,49),isCurrent(day,i)?accent:Color.argb(42,235,243,255),18));
             LinearLayout num=column();num.setGravity(Gravity.CENTER);
             TextView number=label(String.format(Locale.US,"%02d",i+1),14,isCurrent(day,i)?accent:muted,true);num.addView(number);
             item.addView(num,lp(32,-2));
@@ -178,7 +178,7 @@ public class MainActivity extends Activity {
         content.addView(label("Настройки",25,white,true));space(content,16);
         LinearLayout a=glass();a.addView(label("Внешний вид",17,white,true));space(a,5);
         a.addView(label("Настрой приложение под себя",12,muted,false));space(a,13);
-        addToggle(a,"Мятный акцент","Более холодный зелёный оттенок",brightAccent,v->{brightAccent=v;savePrefs();});
+        addToggle(a,"Светлый акцент","Мягкий холодный оттенок",brightAccent,v->{brightAccent=v;savePrefs();});
         addToggle(a,"Компактные уроки","Показывать расписание плотнее",compact,v->{compact=v;savePrefs();});
         content.addView(a,lp(-1,-2));space(content,12);
         LinearLayout b=glass();b.addView(label("О приложении",17,white,true));space(b,8);
@@ -194,7 +194,7 @@ public class MainActivity extends Activity {
         Switch sw=new Switch(this);sw.setButtonTintList(null);sw.setChecked(checked);sw.setOnCheckedChangeListener((v,on)->callback.changed(on));r.addView(sw);
         LinearLayout.LayoutParams p=lp(-1,-2);p.topMargin=dp(10);box.addView(r,p);
     }
-    private void savePrefs(){prefs.edit().putBoolean("bright",brightAccent).putBoolean("compact",compact).apply();accent=brightAccent?Color.rgb(169,225,211):Color.rgb(178,207,255);updateNav();showSettings();}
+    private void savePrefs(){prefs.edit().putBoolean("bright",brightAccent).putBoolean("compact",compact).apply();accent=brightAccent?Color.rgb(215,224,239):Color.rgb(174,198,229);updateNav();showSettings();}
     private void showAbout() {
         startContent(true);
         LinearLayout card=glass();card.setGravity(Gravity.CENTER_HORIZONTAL);card.setPadding(dp(22),dp(28),dp(22),dp(28));
