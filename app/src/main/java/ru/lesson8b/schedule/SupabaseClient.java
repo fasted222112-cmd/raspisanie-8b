@@ -81,6 +81,34 @@ public final class SupabaseClient {
 
     private interface Work { JSONObject run() throws Exception; }
 
+    public static void fetchAdminSchedule(String pin, Callback<JSONArray> callback) {
+        run(() -> request("/rest/v1/rpc/admin_fetch_schedule", "POST", null,
+                new JSONObject().put("p_pin", pin)), new Callback<JSONObject>() {
+            @Override public void onSuccess(JSONObject value) {
+                callback.onSuccess(value.optJSONArray("data") == null ? new JSONArray() : value.optJSONArray("data"));
+            }
+            @Override public void onError(String message) { callback.onError(message); }
+        });
+    }
+
+    public static void fetchAdminHistory(String pin, Callback<JSONArray> callback) {
+        run(() -> request("/rest/v1/rpc/admin_fetch_history", "POST", null,
+                new JSONObject().put("p_pin", pin)), new Callback<JSONObject>() {
+            @Override public void onSuccess(JSONObject value) {
+                callback.onSuccess(value.optJSONArray("data") == null ? new JSONArray() : value.optJSONArray("data"));
+            }
+            @Override public void onError(String message) { callback.onError(message); }
+        });
+    }
+
+    public static void updateAdminLesson(String pin, int weekday, int number, String subject,
+                                         String startsAt, String endsAt, Callback<JSONObject> callback) {
+        run(() -> request("/rest/v1/rpc/admin_update_lesson", "POST", null,
+                new JSONObject().put("p_pin", pin).put("p_weekday", weekday)
+                        .put("p_lesson_number", number).put("p_subject", subject)
+                        .put("p_starts_at", startsAt).put("p_ends_at", endsAt)), callback);
+    }
+
     public static void signIn(String email, String password, Callback<JSONObject> callback) {
         run(() -> {
             JSONObject body = new JSONObject();
