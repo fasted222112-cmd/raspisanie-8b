@@ -18,6 +18,7 @@ import android.widget.Toast;
 import android.text.Editable;
 import android.text.TextWatcher;
 import java.util.ArrayList;
+import java.util.TreeMap;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -183,6 +184,7 @@ public class AdminActivity extends Activity {
         if(!authorized)return;body.removeAllViews();
         TextView status=text("ДОСТУП ПО PIN-КОДУ",11,accent,true);body.addView(status);
         addAction("Устройства и пользователи","Список телефонов, активность, баны",this::showDevices);
+        addAction("Диагностика устройств","Автоматически проверить производителей и модели",this::showDeviceDiagnostics);
         addAction("Статистика","Всего устройств, активность за 24 часа, баны",this::showStats);
         addAction("Журнал администрирования","История блокировок и разблокировок",this::showAudit);
         addAction("Экспорт устройств","Поделиться списком зарегистрированных телефонов",this::exportDevices);
@@ -251,6 +253,86 @@ public class AdminActivity extends Activity {
                 if(rows.length()==0) list.addView(text("Пока ни одного устройства. Они появятся после запуска приложения.",13,muted,false));
             }
             @Override public void onError(String error) { toast("Ошибка устройств: "+error); }
+        });
+    }
+
+    private void showDeviceDiagnostics() {
+        if (!authorized) return;
+        body.removeAllViews();
+        body.addView(text("ДИАГНОСТИКА УСТРОЙСТВ",11,accent,true));
+        addAction("← В меню администратора","Вернуться к остальным функциям",this::showDashboard);
+        addAction("Обновить диагностику","Заново загрузить данные с сервера",this::showDeviceDiagnostics);
+        TextView loading=text("Проверяем зарегистрированные устройства…",13,muted,false);
+        LinearLayout.LayoutParams loadingParams=new LinearLayout.LayoutParams(-1,-2);
+        loadingParams.topMargin=dp(16);
+        body.addView(loading,loadingParams);
+
+        SupabaseClient.fetchAdminDevices(adminPin,new SupabaseClient.Callback<JSONArray>() {
+            @Override public void onSuccess(JSONArray rows) {
+                if (!authorized || isFinishing()) return;
+                body.removeView(loading);
+                TreeMap<String,Integer> manufacturers=new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+                int android=0, apple=0, windows=0, unknown=0, banned=0;
+                StringBuilder details=new StringBuilder();
+                for(int i=0;i<rows.length();i++) {
+                    JSONObject d=rows.optJSONObject(i);
+                    if(d==null) continue;
+                    String manufacturer=d.optString("manufacturer","").trim();
+                    String model=d.optString("model","").trim();
+                    String name=d.optString("device_name","Устройство").trim();
+                    String key=manufacturer.isEmpty()?"Не указан":manufacturer;
+                    manufacturers.put(key,manufacturers.containsKey(key)?manufacturers.get(key)+1:1);
+                    String normalized=manufacturer.toLowerCase(Locale.ROOT);
+                    if(normalized.contains("apple") || normalized.contains("ios")) apple++;
+                    else if(normalized.contains("windows") || normalized.contains("microsoft")) windows++;
+                    else if(!manufacturer.isEmpty()) android++;
+                    else unknown++;
+                    if(d.optBoolean("is_banned",false)) banned++;
+                    details.append("\n").append(i+1).append(". ").append(name)
+                            .append("\n   Производитель: ").append(key)
+                            .append("\n   Модель: ").append(model.isEmpty()?"не указана":model)
+                            .append("\n   Последняя активность: ").append(d.optString("last_seen","—"))
+                            .append("\n");
+                }
+                LinearLayout summary=col();
+                summary.setPadding(dp(15),dp(14),dp(15),dp(14));
+                summary.setBackground(shape(Color.rgb(27,35,49)));
+                summary.addView(text("Всего зарегистрировано: "+rows.length(),19,white,true));
+                summary.addView(text("Android / другие производители: "+android,13,muted,false));
+                summary.addView(text("Apple: "+apple+" · Windows: "+windows+" · Без производителя: "+unknown,13,muted,false));
+                summary.addView(text("Заблокировано: "+banned,13,muted,false));
+                LinearLayout.LayoutParams summaryParams=new LinearLayout.LayoutParams(-1,-2);
+                summaryParams.topMargin=dp(14);
+                body.addView(summary,summaryParams);
+
+                TextView heading=text("ПО ПРОИЗВОДИТЕЛЯМ",11,accent,true);
+                LinearLayout.LayoutParams headingParams=new LinearLayout.LayoutParams(-1,-2);
+                headingParams.topMargin=dp(18);
+                body.addView(heading,headingParams);
+                if(manufacturers.isEmpty()) {
+                    body.addView(text("Сервер пока не получил ни одного устройства.",13,muted,false));
+                } else {
+                    for(java.util.Map.Entry<String,Integer> entry:manufacturers.entrySet()) {
+                        TextView line=text(entry.getKey()+" — "+entry.getValue(),14,white,true);
+                        LinearLayout.LayoutParams lineParams=new LinearLayout.LayoutParams(-1,-2);
+                        lineParams.topMargin=dp(8);
+                        body.addView(line,lineParams);
+                    }
+                }
+                TextView deviceHeading=text("ПОЛНЫЙ СПИСОК",11,accent,true);
+                LinearLayout.LayoutParams deviceHeadingParams=new LinearLayout.LayoutParams(-1,-2);
+                deviceHeadingParams.topMargin=dp(20);
+                body.addView(deviceHeading,deviceHeadingParams);
+                body.addView(text(details.length()==0?"Устройств пока нет.":details.toString(),12,muted,false));
+                if(rows.length()==0) {
+                    body.addView(text("Проверка: открой приложение хотя бы на одном телефоне. После запуска оно автоматически отправит сведения на сервер.",13,muted,false));
+                }
+            }
+            @Override public void onError(String error) {
+                if(!authorized) return;
+                body.removeView(loading);
+                body.addView(text("Не удалось получить данные: "+error,13,Color.rgb(255,130,130),false));
+            }
         });
     }
 
