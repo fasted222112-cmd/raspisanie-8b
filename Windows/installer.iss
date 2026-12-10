@@ -12,6 +12,7 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesInstallIn64BitMode=x64
 PrivilegesRequired=lowest
+SetupIconFile=Raspisanie8B.Windows\app.ico
 UninstallDisplayIcon={app}\Raspisanie8B.exe
 
 [Files]
