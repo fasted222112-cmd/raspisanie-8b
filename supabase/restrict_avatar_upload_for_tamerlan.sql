@@ -19,3 +19,15 @@ begin
 end; $$;
 revoke all on function public.chat_set_profile(uuid,text,text) from public;
 grant execute on function public.chat_set_profile(uuid,text,text) to anon,authenticated;
+
+create or replace function public.device_get_profile(p_device_id uuid)
+returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare d public.app_devices;
+begin
+ select * into d from public.app_devices where device_id=p_device_id;
+ if not found then return jsonb_build_object('exists',false); end if;
+ return jsonb_build_object('exists',true,'profile_name',d.profile_name,'profile_name_color',d.profile_name_color,
+ 'avatar_data',d.avatar_data,'profile_frame',d.profile_frame,'profile_status',d.profile_status,
+ 'profile_name_gradient',d.profile_name_gradient,'chat_role',d.chat_role,
+ 'avatar_upload_blocked',coalesce(d.avatar_upload_blocked,false));
+end; $$;
