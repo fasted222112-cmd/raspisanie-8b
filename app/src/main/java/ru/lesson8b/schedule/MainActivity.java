@@ -26,7 +26,7 @@ public class MainActivity extends Activity {
     private int page = 0;
     private boolean brightAccent, compact;
     private SharedPreferences prefs;
-    private final int bg = Color.rgb(13, 18, 27);
+    private final int bg = Color.rgb(10, 14, 21);
     private final int white = Color.rgb(241, 245, 252);
     private final int muted = Color.rgb(164, 176, 194);
     private int accent;
@@ -72,7 +72,7 @@ public class MainActivity extends Activity {
     private LinearLayout.LayoutParams lp(int w,int h) { return new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h)); }
     private LinearLayout glass() {
         LinearLayout c=column(); c.setPadding(dp(17),dp(16),dp(17),dp(16));
-        c.setBackground(shape(Color.rgb(31,42,59),Color.argb(48,235,243,255),24));
+        c.setBackground(shape(Color.rgb(29,36,49),Color.argb(48,235,243,255),24));
         c.setElevation(dp(3)); return c;
     }
     private void buildShell() {
@@ -86,11 +86,11 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams t=lp(-2,-2); t.topMargin=dp(4); brand.addView(title,t);
         header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
         TextView date=label(LocalDate.now().format(DateTimeFormatter.ofPattern("dd MMM",new Locale("ru"))).toUpperCase(),11,muted,true);
-        date.setPadding(dp(12),dp(9),dp(12),dp(9)); date.setBackground(shape(Color.rgb(32,43,59),Color.argb(45,235,243,255),30));
+        date.setPadding(dp(12),dp(9),dp(12),dp(9)); date.setBackground(shape(Color.rgb(29,36,49),Color.argb(45,235,243,255),30));
         header.addView(date);
         root.addView(header);
         content=column(); LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,0,1); cp.topMargin=dp(18); cp.bottomMargin=dp(10); root.addView(content,cp);
-        nav=row(); nav.setPadding(dp(5),dp(6),dp(5),dp(6)); nav.setBackground(shape(Color.rgb(25,34,48),Color.argb(38,235,243,255),25));
+        nav=row(); nav.setPadding(dp(5),dp(6),dp(5),dp(6)); nav.setBackground(shape(Color.rgb(22,28,39),Color.argb(38,235,243,255),25));
         root.addView(nav,lp(-1,60)); updateNav();
     }
     private void updateNav() {
