@@ -151,7 +151,7 @@ public final class SupabaseClient {
     public static void chatSendReply(String deviceId, String message, long replyToId, Callback<JSONObject> callback) {
         run(() -> request("/rest/v1/rpc/chat_send_message_v2", "POST", null,
                 new JSONObject().put("p_device_id", deviceId).put("p_message", message)
-                        .put("p_reply_to_id", replyToId > 0 ? replyToId : JSONObject.NULL)), callback);
+                        .put("p_reply_to_id", replyToId > 0 ? Long.valueOf(replyToId) : JSONObject.NULL)), callback);
     }
 
     public static void chatToggleReaction(String deviceId, long messageId, String reaction, Callback<JSONObject> callback) {
