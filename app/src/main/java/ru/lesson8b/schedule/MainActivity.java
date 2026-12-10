@@ -1082,7 +1082,7 @@ public class MainActivity extends Activity {
         updateNav();
         if (page == 0) showHome(false);
         else if (page == 1) showWeek(false);
-        else if (page == 2) showSettings(false);
+        else if (page == 4) showSettings(false);
         else showAbout();
     }
 
@@ -1094,7 +1094,7 @@ public class MainActivity extends Activity {
         handler.postDelayed(() -> {
             if (page == 0) showHome(false);
             else if (page == 1) showWeek(false);
-            else if (page == 2) showSettings(false);
+            else if (page == 4) showSettings(false);
             else showAbout();
         }, 240);
     }
