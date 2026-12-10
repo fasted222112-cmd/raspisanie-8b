@@ -773,6 +773,8 @@ public class MainActivity extends Activity {
                 new LinearLayout.LayoutParams(0, -2, 1));
             if (cur) sr.addView(chip("СЕЙЧАС", accent, 34, 9));
             pill.addView(sr, lp(-1, -2));
+            String teacher = ScheduleData.teacher(day, i);
+            if (!teacher.isEmpty()) { LinearLayout.LayoutParams teacherLp = lp(-1, -2); teacherLp.topMargin = dp(3); pill.addView(label(teacher, 11, alpha(muted, 210), false), teacherLp); }
             if (!compact || cur) {
                 LinearLayout.LayoutParams nn = lp(-2, -2); nn.topMargin = dp(4);
                 pill.addView(label("Урок " + (i + 1), 11, alpha(muted, past ? 120 : 200), false), nn);
@@ -865,6 +867,8 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams q = lp(-1, -2);
                 q.topMargin = dp(j == 0 ? 11 : 7);
                 right.addView(lr, q);
+                String teacher = ScheduleData.teacher(d, j);
+                if (!teacher.isEmpty()) { LinearLayout tr = row(); tr.setPadding(dp(40), 0, 0, 0); tr.addView(label(teacher, 10, muted, false)); LinearLayout.LayoutParams tq = lp(-1, -2); tq.topMargin = dp(2); right.addView(tr, tq); }
             }
             card.addView(right, new LinearLayout.LayoutParams(0, -2, 1));
             put(list, card, i == 0 ? 22 : 12);
@@ -1897,9 +1901,10 @@ public class MainActivity extends Activity {
                 java.util.ArrayList<String>[] subjects=new java.util.ArrayList[5];
                 java.util.ArrayList<String>[] starts=new java.util.ArrayList[5];
                 java.util.ArrayList<String>[] ends=new java.util.ArrayList[5];
-                for(int d=0;d<5;d++){subjects[d]=new java.util.ArrayList<>();starts[d]=new java.util.ArrayList<>();ends[d]=new java.util.ArrayList<>();}
-                for(int i=0;i<rows.length();i++)try{org.json.JSONObject r=rows.getJSONObject(i);int d=r.getInt("weekday")-1;if(d>=0&&d<5){while(subjects[d].size()<r.getInt("lesson_number")){subjects[d].add("");starts[d].add("08:00");ends[d].add("08:40");}int n=r.getInt("lesson_number")-1;subjects[d].set(n,r.getString("subject"));starts[d].set(n,r.optString("starts_at","08:00:00").substring(0,5));ends[d].set(n,r.optString("ends_at","08:40:00").substring(0,5));}}catch(Exception ignored){}
-                for(int d=0;d<5;d++){ScheduleData.DAYS[d]=subjects[d].toArray(new String[0]);ScheduleData.START_BY_DAY[d]=starts[d].toArray(new String[0]);ScheduleData.END_BY_DAY[d]=ends[d].toArray(new String[0]);}
+                java.util.ArrayList<String>[] teachers=new java.util.ArrayList[5];
+                for(int d=0;d<5;d++){subjects[d]=new java.util.ArrayList<>();starts[d]=new java.util.ArrayList<>();ends[d]=new java.util.ArrayList<>();teachers[d]=new java.util.ArrayList<>();}
+                for(int i=0;i<rows.length();i++)try{org.json.JSONObject r=rows.getJSONObject(i);int d=r.getInt("weekday")-1;if(d>=0&&d<5){while(subjects[d].size()<r.getInt("lesson_number")){subjects[d].add("");starts[d].add("08:00");ends[d].add("08:40");teachers[d].add("");}int n=r.getInt("lesson_number")-1;subjects[d].set(n,r.getString("subject"));starts[d].set(n,r.optString("starts_at","08:00:00").substring(0,5));ends[d].set(n,r.optString("ends_at","08:40:00").substring(0,5));teachers[d].set(n,r.optString("teacher",""));}}catch(Exception ignored){}
+                for(int d=0;d<5;d++){ScheduleData.DAYS[d]=subjects[d].toArray(new String[0]);ScheduleData.START_BY_DAY[d]=starts[d].toArray(new String[0]);ScheduleData.END_BY_DAY[d]=ends[d].toArray(new String[0]);ScheduleData.TEACHER_BY_DAY[d]=teachers[d].toArray(new String[0]);}
                 ScheduleWidgetProvider.refreshAll(MainActivity.this);
                 if(profileReady && !profileSetupShown){if(page==0)showHome(false);else if(page==1)showWeek(false);}
             }
