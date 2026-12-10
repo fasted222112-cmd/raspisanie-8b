@@ -39,8 +39,6 @@ public final class SupabaseClient {
         c.setRequestProperty("Accept", "application/json");
         if (accessToken != null && !accessToken.isEmpty())
             c.setRequestProperty("Authorization", "Bearer " + accessToken);
-        else
-            c.setRequestProperty("Authorization", "Bearer " + PUBLISHABLE_KEY);
         if (body != null) {
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json");
