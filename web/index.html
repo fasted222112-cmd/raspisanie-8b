@@ -104,7 +104,7 @@ function profileView(){
  document.querySelectorAll("[data-color]").forEach(b=>b.onclick=()=>updateProfile(profile.name,b.dataset.color));
 }
 function msgHTML(m){
- const mine=m.device_id===device,ava=m.avatar_data?'<img class="avatar" src="data:image/jpeg;base64,'+m.avatar_data+'">':'<div class="avatar">'+esc((m.profile_name||"У").slice(0,1).toUpperCase())+'</div>';
+ const mine=m.device_id===device,ava=m.avatar_data?'<img class="avatar" src="data:image/jpeg;base64,'+m.avatar_data+'">':'<img class="avatar" src="'+UNKNOWN_AVATAR+'" alt="Unknown">';
  return '<div class="message '+(mine?'mine':'')+'">'+ava+'<div class="message-body"><div class="small" style="color:'+esc(m.profile_name_color||"#aec6e5")+';font-weight:850">'+esc(m.profile_name||"Ученик")+roleLabel(m.chat_role||((m.is_chat_admin)?"admin":"none"))+'</div><div>'+esc(m.message)+'</div><div class="muted" style="font-size:10px;margin-top:5px">'+(m.created_at?new Date(m.created_at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}):"")+'</div></div></div>';
 }
 function chatView(){
@@ -198,6 +198,7 @@ async function notificationsView(){
  $("#readall").onclick=async()=>{await api("rpc/device_mark_all_notifications_read",{p_device_id:device});await notificationsView()};
  main.onclick=async e=>{const b=e.target.closest("[data-read]");if(b){await api("rpc/device_mark_notification_read",{p_device_id:device,p_notification_id:Number(b.dataset.read)});await notificationsView()}};
 }
+const UNKNOWN_AVATAR="https://raw.githubusercontent.com/pentodeveloper/raspisanie-8b/main/7601f57a17473be024d6638225cd2d90.jpg";
 let lastChatNoticeId=Number(localStorage.getItem("sp_chat_notice_id")||0);
 async function checkChatNotifications(){
  if(!profile)return;
