@@ -63,6 +63,8 @@ public class MainActivity extends Activity {
     private boolean profileSetupShown;
     private boolean chatFetchInProgress;
     private long chatLastId = 0L;
+    private long chatReplyToId = 0L;
+    private TextView chatReplyHint;
     private long chatOldestId = 0L;
     private boolean chatHistoryLoading;
     private boolean chatHasMore = true;
@@ -902,6 +904,12 @@ public class MainActivity extends Activity {
         addActionRow(profileGroup, "Изменить имя", currentProfileName, "✎", v -> showEditProfileNameDialog());
         divider(profileGroup);
         addNameColorPalette(profileGroup);
+        divider(profileGroup);
+        addActionRow(profileGroup, "Оформление профиля", "Рамка аватарки и статус", "✦", v -> showProfileStyleDialog());
+        divider(profileGroup);
+        addActionRow(profileGroup, "Мои достижения", "Награды за активность в приложении", "🏆", v -> showAchievements());
+        divider(profileGroup);
+        addActionRow(profileGroup, "Центр уведомлений", "История объявлений и прочитанные сообщения", "●", v -> showNotificationCenter());
         put(list, profileGroup, 10);
 
         LinearLayout g1 = group();
@@ -1690,6 +1698,12 @@ public class MainActivity extends Activity {
         messagesParams.height = dp(390);
         messagesParams.topMargin = dp(18);
         list.addView(chatScroll, messagesParams);
+        chatReplyHint = label(chatReplyToId > 0 ? "Ответ на сообщение #" + chatReplyToId + " · нажми, чтобы отменить" : "", 11, accent, true);
+        chatReplyHint.setPadding(dp(12), dp(8), dp(12), dp(8));
+        chatReplyHint.setVisibility(chatReplyToId > 0 ? View.VISIBLE : View.GONE);
+        chatReplyHint.setOnClickListener(v -> { chatReplyToId = 0; if (chatReplyHint != null) chatReplyHint.setVisibility(View.GONE); });
+        LinearLayout.LayoutParams replyHintParams = lp(-1, -2); replyHintParams.topMargin = dp(7);
+        list.addView(chatReplyHint, replyHintParams);
         chatScroll.setBackground(glassDrawable(24, surface));
         chatScroll.setOnScrollChangeListener((View v, int scrollX, int scrollY, int oldX, int oldY) -> {
             if (scrollY <= dp(24) && chatHasMore && !chatHistoryLoading && chatOldestId > 0) {
@@ -1732,10 +1746,12 @@ public class MainActivity extends Activity {
         }
         String deviceId = getSharedPreferences("device_identity", MODE_PRIVATE).getString("device_id", "");
         chatComposer.setEnabled(false);
-        SupabaseClient.chatSendMessage(deviceId, message, new SupabaseClient.Callback<org.json.JSONObject>() {
+        SupabaseClient.chatSendReply(deviceId, message, chatReplyToId, new SupabaseClient.Callback<org.json.JSONObject>() {
             @Override public void onSuccess(org.json.JSONObject result) {
                 if (chatComposer == null) return;
                 chatComposer.setText("");
+                chatReplyToId = 0L;
+                if (chatReplyHint != null) chatReplyHint.setVisibility(View.GONE);
                 chatComposer.setEnabled(true);
                 fetchChatMessages(false);
             }
