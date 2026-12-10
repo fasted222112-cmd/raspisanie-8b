@@ -1,0 +1,159 @@
+package ru.lesson8b.schedule;
+
+import android.os.Handler;
+import android.os.Looper;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Minimal Supabase REST/Auth client. The publishable key is public; RLS protects writes. */
+public final class SupabaseClient {
+    public static final String PROJECT_URL = "https://ggmwrekogdyxryfmugkw.supabase.co";
+    public static final String PUBLISHABLE_KEY = "sb_publishable_n-mWAIWgJVPJwdlVANlQgQ_cyG9F7lG";
+    private static final ExecutorService IO = Executors.newSingleThreadExecutor();
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    private SupabaseClient() {}
+
+    public interface Callback<T> {
+        void onSuccess(T value);
+        void onError(String message);
+    }
+
+    private static JSONObject request(String path, String method, String accessToken, JSONObject body) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(PROJECT_URL + path).openConnection();
+        c.setRequestMethod(method);
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(15000);
+        c.setRequestProperty("apikey", PUBLISHABLE_KEY);
+        c.setRequestProperty("Accept", "application/json");
+        if (accessToken != null && !accessToken.isEmpty())
+            c.setRequestProperty("Authorization", "Bearer " + accessToken);
+        else
+            c.setRequestProperty("Authorization", "Bearer " + PUBLISHABLE_KEY);
+        if (body != null) {
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "application/json");
+            byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
+            try (OutputStream out = c.getOutputStream()) { out.write(bytes); }
+        }
+        int status = c.getResponseCode();
+        InputStream stream = status >= 200 && status < 300 ? c.getInputStream() : c.getErrorStream();
+        StringBuilder text = new StringBuilder();
+        if (stream != null) {
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = r.readLine()) != null) text.append(line);
+            }
+        }
+        c.disconnect();
+        if (status < 200 || status >= 300)
+            throw new Exception("Supabase (" + status + "): " + text);
+        String raw = text.toString();
+        if (raw.isEmpty()) return new JSONObject();
+        if (raw.startsWith("[")) {
+            JSONObject wrapper = new JSONObject();
+            wrapper.put("data", new JSONArray(raw));
+            return wrapper;
+        }
+        return new JSONObject(raw);
+    }
+
+    private static void run(Work work, Callback<JSONObject> callback) {
+        IO.execute(() -> {
+            try {
+                JSONObject result = work.run();
+                MAIN.post(() -> callback.onSuccess(result));
+            } catch (Exception e) {
+                String message = e.getMessage() == null ? "Не удалось связаться с сервером" : e.getMessage();
+                MAIN.post(() -> callback.onError(message));
+            }
+        });
+    }
+
+    private interface Work { JSONObject run() throws Exception; }
+
+    public static void signIn(String email, String password, Callback<JSONObject> callback) {
+        run(() -> {
+            JSONObject body = new JSONObject();
+            body.put("email", email);
+            body.put("password", password);
+            return request("/auth/v1/token?grant_type=password", "POST", null, body);
+        }, callback);
+    }
+
+    public static void fetchSchedule(String accessToken, Callback<JSONArray> callback) {
+        run(() -> request("/rest/v1/schedule_lessons?select=*&order=weekday.asc,lesson_number.asc",
+                "GET", accessToken, null), new Callback<JSONObject>() {
+            @Override public void onSuccess(JSONObject value) {
+                callback.onSuccess(value.optJSONArray("data") == null ? new JSONArray() : value.optJSONArray("data"));
+            }
+            @Override public void onError(String message) { callback.onError(message); }
+        });
+    }
+
+    public static void isAdmin(String accessToken, String userId, Callback<Boolean> callback) {
+        run(() -> request("/rest/v1/admin_users?select=user_id&user_id=eq." + userId,
+                "GET", accessToken, null), new Callback<JSONObject>() {
+            @Override public void onSuccess(JSONObject value) {
+                JSONArray rows = value.optJSONArray("data");
+                callback.onSuccess(rows != null && rows.length() > 0);
+            }
+            @Override public void onError(String message) { callback.onError(message); }
+        });
+    }
+
+    public static void updateLesson(String accessToken, int weekday, int number,
+                                    String subject, String startsAt, String endsAt,
+                                    Callback<JSONObject> callback) {
+        run(() -> {
+            JSONObject body = new JSONObject();
+            body.put("subject", subject);
+            body.put("starts_at", startsAt);
+            body.put("ends_at", endsAt);
+            HttpURLConnection c = (HttpURLConnection) new URL(PROJECT_URL
+                    + "/rest/v1/schedule_lessons?weekday=eq." + weekday
+                    + "&lesson_number=eq." + number).openConnection();
+            c.setRequestMethod("PATCH");
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(15000);
+            c.setDoOutput(true);
+            c.setRequestProperty("apikey", PUBLISHABLE_KEY);
+            c.setRequestProperty("Authorization", "Bearer " + accessToken);
+            c.setRequestProperty("Content-Type", "application/json");
+            c.setRequestProperty("Prefer", "return=representation");
+            try (OutputStream out = c.getOutputStream()) {
+                out.write(body.toString().getBytes(StandardCharsets.UTF_8));
+            }
+            int status = c.getResponseCode();
+            InputStream stream = status >= 200 && status < 300 ? c.getInputStream() : c.getErrorStream();
+            StringBuilder response = new StringBuilder();
+            if (stream != null) try (BufferedReader r = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                String line; while ((line = r.readLine()) != null) response.append(line);
+            }
+            c.disconnect();
+            if (status < 200 || status >= 300) throw new Exception("Supabase (" + status + "): " + response);
+            return new JSONObject().put("response", response.toString());
+        }, callback);
+    }
+
+    public static void fetchHistory(String accessToken, Callback<JSONArray> callback) {
+        run(() -> request("/rest/v1/schedule_change_log?select=*&order=changed_at.desc&limit=50",
+                "GET", accessToken, null), new Callback<JSONObject>() {
+            @Override public void onSuccess(JSONObject value) {
+                callback.onSuccess(value.optJSONArray("data") == null ? new JSONArray() : value.optJSONArray("data"));
+            }
+            @Override public void onError(String message) { callback.onError(message); }
+        });
+    }
+}
