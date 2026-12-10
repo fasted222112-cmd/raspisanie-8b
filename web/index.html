@@ -20,7 +20,7 @@ const URL_BASE="https://ggmwrekogdyxryfmugkw.supabase.co", KEY="sb_publishable_n
 const $=s=>document.querySelector(s), main=$("#main"), palette=["#59e6b2","#7b8cff","#ff75b5","#ff8872","#ffc15e","#8ee0c1","#39c58a","#38c7c7","#6675ed","#aec6e5"];
 let tab="today",days=[],messages=[],profile=JSON.parse(localStorage.getItem("sp_profile")||"null"),device=localStorage.getItem("sp_device")||crypto.randomUUID(),lastId=0;
 localStorage.setItem("sp_device",device);
-async function api(path,body,method="POST"){let r=await fetch(URL_BASE+"/rest/v1/"+path,{method,headers:{"apikey":KEY,"Content-Type":"application/json","Accept":"application/json"},body:body?JSON.stringify(body):undefined});let t=await r.text();if(!r.ok)throw Error(t||"Ошибка сервера");return t?JSON.parse(t):null}
+async function api(path,body,method="POST"){let r=await fetch(URL_BASE+"/rest/v1/"+path,{method,headers:{"apikey":KEY,"Authorization":"Bearer "+KEY,"Content-Type":"application/json","Accept":"application/json"},body:body?JSON.stringify(body):undefined});let t=await r.text();if(!r.ok)throw Error(t||"Ошибка сервера");return t?JSON.parse(t):null}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function today(){let d=new Date().getDay();return d===0?6:d-1}
 function times(d,i){return [d.starts_at||["08:00","08:45","09:35","10:25","11:15","12:05","12:50"][i],d.ends_at||["08:40","09:25","10:15","11:05","11:55","12:45","13:30"][i]]}
