@@ -1012,11 +1012,19 @@ public class MainActivity extends Activity {
 
     private void registerThisDevice() {
         SharedPreferences identity = getSharedPreferences("device_identity", MODE_PRIVATE);
-        String deviceId = identity.getString("device_id", null);
-        if (deviceId == null) {
-            deviceId = java.util.UUID.randomUUID().toString();
-            identity.edit().putString("device_id", deviceId).apply();
-        }
+
+        // ANDROID_ID стабилен для этого устройства и ключа подписи приложения,
+        // в отличие от случайного UUID, который меняется после очистки данных.
+        String androidId = android.provider.Settings.Secure.getString(
+                getContentResolver(), android.provider.Settings.Secure.ANDROID_ID);
+        String identitySource = androidId == null || androidId.trim().isEmpty()
+                ? getPackageName() + ":" + android.os.Build.MANUFACTURER + ":" + android.os.Build.MODEL
+                : getPackageName() + ":" + androidId;
+        String deviceId = java.util.UUID.nameUUIDFromBytes(
+                identitySource.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+
+        // Сохраняем вычисленный ID для диагностики и остальных экранов приложения.
+        identity.edit().putString("device_id", deviceId).apply();
 
         String manufacturer = android.os.Build.MANUFACTURER == null ? "" : android.os.Build.MANUFACTURER;
         String model = android.os.Build.MODEL == null ? "" : android.os.Build.MODEL;
