@@ -26,9 +26,9 @@ public class MainActivity extends Activity {
     private int page = 0;
     private boolean brightAccent, compact;
     private SharedPreferences prefs;
-    private final int bg = Color.rgb(7, 13, 12);
-    private final int white = Color.rgb(245, 249, 246);
-    private final int muted = Color.rgb(157, 174, 164);
+    private final int bg = Color.rgb(13, 18, 27);
+    private final int white = Color.rgb(241, 245, 252);
+    private final int muted = Color.rgb(164, 176, 194);
     private int accent;
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("appearance", MODE_PRIVATE);
         brightAccent = prefs.getBoolean("bright", false);
         compact = prefs.getBoolean("compact", false);
-        accent = brightAccent ? Color.rgb(92, 255, 190) : Color.rgb(166, 255, 105);
+        accent = brightAccent ? Color.rgb(169, 225, 211) : Color.rgb(178, 207, 255);
         getWindow().setStatusBarColor(bg);
         getWindow().setNavigationBarColor(bg);
         getWindow().getDecorView().setSystemUiVisibility(0);
@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
     private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + .5f); }
     private GradientDrawable shape(int color, int stroke, int radius) {
         GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.rgb(Math.min(255,Color.red(color)+9),Math.min(255,Color.green(color)+12),Math.min(255,Color.blue(color)+10)),color});
+                new int[]{Color.argb(235,Math.min(255,Color.red(color)+10),Math.min(255,Color.green(color)+12),Math.min(255,Color.blue(color)+16)),Color.argb(220,Color.red(color),Color.green(color),Color.blue(color))});
         d.setCornerRadius(dp(radius));
         if (stroke != 0) d.setStroke(dp(1), stroke);
         return d;
@@ -72,8 +72,8 @@ public class MainActivity extends Activity {
     private LinearLayout.LayoutParams lp(int w,int h) { return new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h)); }
     private LinearLayout glass() {
         LinearLayout c=column(); c.setPadding(dp(17),dp(16),dp(17),dp(16));
-        c.setBackground(shape(Color.rgb(20,31,28),Color.argb(95,190,255,215),24));
-        c.setElevation(dp(5)); return c;
+        c.setBackground(shape(Color.rgb(31,42,59),Color.argb(48,235,243,255),24));
+        c.setElevation(dp(3)); return c;
     }
     private void buildShell() {
         root=column(); root.setBackgroundColor(bg);
@@ -86,23 +86,23 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams t=lp(-2,-2); t.topMargin=dp(4); brand.addView(title,t);
         header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
         TextView date=label(LocalDate.now().format(DateTimeFormatter.ofPattern("dd MMM",new Locale("ru"))).toUpperCase(),11,muted,true);
-        date.setPadding(dp(12),dp(9),dp(12),dp(9)); date.setBackground(shape(Color.rgb(24,38,33),Color.rgb(53,78,65),30));
+        date.setPadding(dp(12),dp(9),dp(12),dp(9)); date.setBackground(shape(Color.rgb(32,43,59),Color.argb(45,235,243,255),30));
         header.addView(date);
         root.addView(header);
         content=column(); LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,0,1); cp.topMargin=dp(18); cp.bottomMargin=dp(10); root.addView(content,cp);
-        nav=row(); nav.setPadding(dp(5),dp(6),dp(5),dp(6)); nav.setBackground(shape(Color.rgb(17,26,24),Color.rgb(47,65,57),25));
+        nav=row(); nav.setPadding(dp(5),dp(6),dp(5),dp(6)); nav.setBackground(shape(Color.rgb(25,34,48),Color.argb(38,235,243,255),25));
         root.addView(nav,lp(-1,60)); updateNav();
     }
     private void updateNav() {
         nav.removeAllViews();
-        String[] names={"Сегодня","Неделя","Настройки","О нас"};
+        String[] names={"Сегодня","Неделя","Настройки","О приложении"};
         String[] icons={"◷","▦","⚙","✦"};
         for(int i=0;i<4;i++) {
             final int index=i;
             LinearLayout item=column(); item.setGravity(Gravity.CENTER);
             TextView tx=label(icons[i]+"  "+names[i],11,page==i?accent:muted,true);
             tx.setGravity(Gravity.CENTER); item.addView(tx);
-            if(page==i) { item.setBackground(shape(Color.rgb(34,52,43),Color.rgb(67,104,75),18)); }
+            if(page==i) { item.setBackground(shape(Color.rgb(45,59,80),Color.argb(65,190,215,255),18)); }
             item.setOnClickListener(v->{page=index; updateNav(); if(index==0)showHome(true); else if(index==1)showWeek(); else if(index==2)showSettings(); else showAbout();});
             nav.addView(item,new LinearLayout.LayoutParams(0,-1,1));
         }
@@ -120,14 +120,14 @@ public class MainActivity extends Activity {
         hero.addView(label(ScheduleData.currentSubject(day,now),25,white,true)); space(hero,7);
         hero.addView(label(ScheduleData.statusNow(day,now),13,muted,false)); space(hero,15);
         TextView remain=label(ScheduleData.remaining(day,now),13,accent,true);
-        remain.setPadding(dp(11),dp(8),dp(11),dp(8)); remain.setBackground(shape(Color.rgb(32,53,40),Color.rgb(70,112,73),14)); hero.addView(remain);
+        remain.setPadding(dp(11),dp(8),dp(11),dp(8)); remain.setBackground(shape(Color.rgb(42,59,80),Color.argb(55,190,215,255),14)); hero.addView(remain);
         content.addView(hero,lp(-1,-2));
         LinearLayout top=row(); top.setGravity(Gravity.CENTER_VERTICAL);
         TextView heading=label("ТВОИ УРОКИ",12,white,true); top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         top.addView(label(String.format(Locale.getDefault(),"%d занятий",ScheduleData.subjects(day).length),11,muted,false));
         LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(22);tp.bottomMargin=dp(11);content.addView(top,tp);
         addDayList(day);
-        TextView footer=label("Сделано с заботой о 8Б",10,muted,false); footer.setGravity(Gravity.CENTER);
+        TextView footer=label("РАСПИСАНИЕ 8Б",10,muted,false); footer.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams fp=lp(-1,-2);fp.topMargin=dp(12);content.addView(footer,fp);
     }
     private void addDayList(DayOfWeek day) {
@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
         for(int i=0;i<subjects.length;i++) {
             final int n=i;
             LinearLayout item=row(); item.setPadding(dp(14),dp(compact?10:13),dp(14),dp(compact?10:13));
-            item.setBackground(shape(isCurrent(day,i)?Color.rgb(31,53,39):Color.rgb(17,27,25),isCurrent(day,i)?accent:Color.rgb(43,60,53),18));
+            item.setBackground(shape(isCurrent(day,i)?Color.rgb(40,56,78):Color.rgb(27,36,51),isCurrent(day,i)?accent:Color.argb(42,235,243,255),18));
             LinearLayout num=column();num.setGravity(Gravity.CENTER);
             TextView number=label(String.format(Locale.US,"%02d",i+1),14,isCurrent(day,i)?accent:muted,true);num.addView(number);
             item.addView(num,lp(32,-2));
@@ -194,18 +194,16 @@ public class MainActivity extends Activity {
         Switch sw=new Switch(this);sw.setButtonTintList(null);sw.setChecked(checked);sw.setOnCheckedChangeListener((v,on)->callback.changed(on));r.addView(sw);
         LinearLayout.LayoutParams p=lp(-1,-2);p.topMargin=dp(10);box.addView(r,p);
     }
-    private void savePrefs(){prefs.edit().putBoolean("bright",brightAccent).putBoolean("compact",compact).apply();accent=brightAccent?Color.rgb(92,255,190):Color.rgb(166,255,105);updateNav();showSettings();}
+    private void savePrefs(){prefs.edit().putBoolean("bright",brightAccent).putBoolean("compact",compact).apply();accent=brightAccent?Color.rgb(169,225,211):Color.rgb(178,207,255);updateNav();showSettings();}
     private void showAbout() {
         startContent(true);
         LinearLayout card=glass();card.setGravity(Gravity.CENTER_HORIZONTAL);card.setPadding(dp(22),dp(28),dp(22),dp(28));
         TextView logo=label("8Б",54,accent,true);logo.setGravity(Gravity.CENTER);card.addView(logo);space(card,8);
-        card.addView(label("РАСПИСАНИЕ",11,muted,true));space(card,18);
-        card.addView(label("Расписание 8Б",22,white,true));space(card,8);
-        TextView creator=label("Создатель",12,muted,false);creator.setGravity(Gravity.CENTER);card.addView(creator);space(card,4);
-        TextView name=label("Хабибуллин Кирилл",19,accent,true);name.setGravity(Gravity.CENTER);card.addView(name);space(card,18);
-        TextView desc=label("Небольшое приложение, чтобы школьный день был понятнее и спокойнее.",13,muted,false);desc.setGravity(Gravity.CENTER);card.addView(desc);
+        card.addView(label("РАСПИСАНИЕ 8Б",11,muted,true));space(card,18);
+        card.addView(label("Расписание восьмого б",22,white,true));space(card,8);
+        TextView desc=label("Уроки и виджет на каждый день.",13,muted,false);desc.setGravity(Gravity.CENTER);card.addView(desc);
         content.addView(card,lp(-1,-2));space(content,14);
-        TextView version=label("VERSION 1.1  ·  MADE FOR 8Б",10,muted,true);version.setGravity(Gravity.CENTER);content.addView(version);
+        TextView version=label("ВЕРСИЯ 1.1",10,muted,true);version.setGravity(Gravity.CENTER);content.addView(version);
     }
     @Override protected void onResume(){super.onResume();handler.removeCallbacks(ticker);handler.post(ticker);}
     @Override protected void onPause(){handler.removeCallbacks(ticker);super.onPause();}
