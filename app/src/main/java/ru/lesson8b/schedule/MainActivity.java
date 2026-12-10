@@ -1022,6 +1022,39 @@ public class MainActivity extends Activity {
     //  ЛОГИКА (без изменений)
     // ═════════════════════════════════════════════════════════
 
+    private void registerThisDevice() {
+        SharedPreferences identity = getSharedPreferences("device_identity", MODE_PRIVATE);
+        String deviceId = identity.getString("device_id", null);
+        if (deviceId == null) {
+            deviceId = java.util.UUID.randomUUID().toString();
+            identity.edit().putString("device_id", deviceId).apply();
+        }
+
+        String manufacturer = android.os.Build.MANUFACTURER == null ? "" : android.os.Build.MANUFACTURER;
+        String model = android.os.Build.MODEL == null ? "" : android.os.Build.MODEL;
+        String deviceName = (manufacturer + " " + model).trim();
+        if (deviceName.isEmpty()) deviceName = "Android";
+
+        SupabaseClient.registerDevice(deviceId, deviceName, manufacturer, model, versionName(),
+                new SupabaseClient.Callback<org.json.JSONObject>() {
+            @Override public void onSuccess(org.json.JSONObject result) {
+                if (result.optBoolean("banned", false) && !isFinishing()) {
+                    String reason = result.optString("reason", "Доступ ограничен администратором");
+                    new android.app.AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Доступ ограничен")
+                            .setMessage(reason)
+                            .setCancelable(false)
+                            .setPositiveButton("Закрыть", (dialog, which) -> finish())
+                            .show();
+                }
+            }
+
+            @Override public void onError(String error) {
+                android.util.Log.w("DeviceRegistry", "Не удалось зарегистрировать устройство: " + error);
+            }
+        });
+    }
+
     private void syncScheduleFromCloud(){
         SupabaseClient.fetchSchedule("",new SupabaseClient.Callback<org.json.JSONArray>(){
             @Override public void onSuccess(org.json.JSONArray rows){
