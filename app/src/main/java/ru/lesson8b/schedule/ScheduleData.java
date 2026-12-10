@@ -53,14 +53,14 @@ public final class ScheduleData {
     public static String currentSubject(DayOfWeek day, LocalTime now) {
         String[] subjects = subjects(day);
         for (int i = 0; i < subjects.length; i++)
-            if (!now.isBefore(at(START[i])) && now.isBefore(at(END[i]))) return subjects[i];
+            if (!now.isBefore(at(start(day,i))) && now.isBefore(at(end(day,i)))) return subjects[i];
         return subjects.length == 0 ? "Отдыхай!" : "Свободное время";
     }
 
     public static String remaining(DayOfWeek day, LocalTime now) {
         String[] subjects = subjects(day);
         for (int i = 0; i < subjects.length; i++) {
-            LocalTime start = at(START[i]), end = at(END[i]);
+            LocalTime start = at(start(day,i)), end = at(end(day,i));
             if (!now.isBefore(start) && now.isBefore(end)) return "До конца: " + minutes(end.toSecondOfDay() - now.toSecondOfDay());
             if (now.isBefore(start)) return "Начало в " + start(day,i);
         }
