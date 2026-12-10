@@ -155,6 +155,9 @@ public final class SupabaseClient {
     public static void chatUpdateProfile(String id,String name,String color,Callback<JSONObject> cb){
         run(()->request("/rest/v1/rpc/chat_update_profile","POST",null,new JSONObject().put("p_device_id",id).put("p_name",name).put("p_name_color",color)),cb);
     }
+    public static void chatUpdateProfileStyle(String id,String frame,String status,Callback<JSONObject> cb){
+        run(()->request("/rest/v1/rpc/chat_update_profile_style","POST",null,new JSONObject().put("p_device_id",id).put("p_frame",frame).put("p_status",status)),cb);
+    }
     public static void deviceGetProfile(String id,Callback<JSONObject> cb){
         run(()->request("/rest/v1/rpc/device_get_profile","POST",null,new JSONObject().put("p_device_id",id)),cb);
     }
