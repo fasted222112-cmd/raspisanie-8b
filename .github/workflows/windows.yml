@@ -1,4 +1,4 @@
-name: Build Windows desktop app
+name: Build and release Windows desktop app
 
 on:
   push:
@@ -6,10 +6,18 @@ on:
     paths:
       - "Windows/**"
       - ".github/workflows/windows.yml"
+    tags:
+      - "v*"
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Версия релиза, например v1.0.0"
+        required: true
+        default: "v1.0.0"
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -28,7 +36,7 @@ jobs:
       - name: Build Windows installer
         shell: pwsh
         run: |
-          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\\ISCC.exe'
           if (-not (Test-Path $iscc)) {
             $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
           }
@@ -36,14 +44,17 @@ jobs:
             throw "Inno Setup compiler ISCC.exe was not found. Check the Chocolatey installation step."
           }
           & $iscc 'Windows/installer.iss'
-
       - name: Package portable build
         run: Compress-Archive -Path Windows/publish/* -DestinationPath Raspisanie8B-Windows-x64-Portable.zip
-      - name: Upload Windows installer and portable build
-        uses: actions/upload-artifact@v4
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
         with:
-          name: raspisanie-8b-windows-x64
-          path: |
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
+          target_commitish: main
+          name: Расписание 8Б ${{ inputs.release_tag || github.ref_name }}
+          generate_release_notes: true
+          make_latest: true
+          files: |
             Windows/installer/Raspisanie8B-Setup-x64.exe
             Raspisanie8B-Windows-x64-Portable.zip
-          retention-days: 14
