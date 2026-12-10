@@ -143,7 +143,7 @@ public class MainActivity extends Activity {
             item.addView(num,lp(32,-2));
             LinearLayout info=column();info.setPadding(dp(12),0,0,0);
             info.addView(label(subjects[i],15,white,true));
-            TextView time=label(ScheduleData.START[i]+" — "+ScheduleData.END[i],11,muted,false);
+            TextView time=label(ScheduleData.start(day,i)+" — "+ScheduleData.end(day,i),11,muted,false);
             LinearLayout.LayoutParams q=lp(-2,-2);q.topMargin=dp(4);info.addView(time,q);
             item.addView(info,new LinearLayout.LayoutParams(0,-2,1));
             if(isCurrent(day,i))item.addView(label("СЕЙЧАС",9,accent,true));
@@ -151,7 +151,7 @@ public class MainActivity extends Activity {
         }
         sc.addView(list);content.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
     }
-    private boolean isCurrent(DayOfWeek d,int i){LocalTime n=LocalTime.now();return d==LocalDate.now().getDayOfWeek()&&!n.isBefore(LocalTime.parse(ScheduleData.START[i]))&&n.isBefore(LocalTime.parse(ScheduleData.END[i]));}
+    private boolean isCurrent(DayOfWeek d,int i){LocalTime n=LocalTime.now();return d==LocalDate.now().getDayOfWeek()&&!n.isBefore(LocalTime.parse(ScheduleData.start(d,i)))&&n.isBefore(LocalTime.parse(ScheduleData.end(d,i)));}
     private void showWeek() {
         startContent(true);
         content.addView(label("ПЯТЬ ДНЕЙ — ОДИН ПЛАН",10,accent,true));space(content,7);
@@ -165,7 +165,7 @@ public class MainActivity extends Activity {
             card.addView(head);space(card,10);
             String[] ss=ScheduleData.subjects(d);
             for(int j=0;j<ss.length;j++){
-                card.addView(label((j+1)+".  "+ss[j]+"     "+ScheduleData.START[j],12,muted,false));
+                card.addView(label((j+1)+".  "+ss[j]+"     "+ScheduleData.start(d,j),12,muted,false));
                 if(j<ss.length-1)space(card,7);
             }
             LinearLayout.LayoutParams p=lp(-1,-2);p.bottomMargin=dp(10);list.addView(card,p);
@@ -213,6 +213,6 @@ public class MainActivity extends Activity {
         content.addView(card,lp(-1,-2));space(content,14);
         TextView version=label("ВЕРСИЯ 1.1",10,muted,true);version.setGravity(Gravity.CENTER);content.addView(version);
     }
-    @Override protected void onResume(){super.onResume();handler.removeCallbacks(ticker);handler.post(ticker);}
+    private void syncScheduleFromCloud(){\n        SupabaseClient.fetchSchedule("",new SupabaseClient.Callback<org.json.JSONArray>(){\n            @Override public void onSuccess(org.json.JSONArray rows){\n                java.util.ArrayList<String>[] subjects=new java.util.ArrayList[5];\n                java.util.ArrayList<String>[] starts=new java.util.ArrayList[5];\n                java.util.ArrayList<String>[] ends=new java.util.ArrayList[5];\n                for(int d=0;d<5;d++){subjects[d]=new java.util.ArrayList<>();starts[d]=new java.util.ArrayList<>();ends[d]=new java.util.ArrayList<>();}\n                for(int i=0;i<rows.length();i++)try{org.json.JSONObject r=rows.getJSONObject(i);int d=r.getInt("weekday")-1;if(d>=0&&d<5){while(subjects[d].size()<r.getInt("lesson_number")){subjects[d].add("");starts[d].add("08:00");ends[d].add("08:40");}int n=r.getInt("lesson_number")-1;subjects[d].set(n,r.getString("subject"));starts[d].set(n,r.optString("starts_at","08:00:00").substring(0,5));ends[d].set(n,r.optString("ends_at","08:40:00").substring(0,5));}}catch(Exception ignored){}\n                for(int d=0;d<5;d++){ScheduleData.DAYS[d]=subjects[d].toArray(new String[0]);ScheduleData.START_BY_DAY[d]=starts[d].toArray(new String[0]);ScheduleData.END_BY_DAY[d]=ends[d].toArray(new String[0]);}\n                if(page==0)showHome(false);else if(page==1)showWeek();\n            }\n            @Override public void onError(String error){}\n        });\n    }\n    @Override protected void onResume(){super.onResume();syncScheduleFromCloud();handler.removeCallbacks(ticker);handler.post(ticker);}
     @Override protected void onPause(){handler.removeCallbacks(ticker);super.onPause();}
 }
