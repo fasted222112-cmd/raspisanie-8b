@@ -2047,7 +2047,7 @@ public class MainActivity extends Activity {
                 StringBuilder out = new StringBuilder();
                 for(int i=0;i<rows.length();i++){org.json.JSONObject a=rows.optJSONObject(i);if(a==null)continue;
                     out.append(a.optString("icon","🏅")).append(" ").append(a.optString("title")).append(a.optBoolean("earned")?" ✓":"")
-                       .append("\\n").append(a.optString("description")).append(" · ").append(a.optInt("progress")).append("/").append(a.optInt("target")).append("\\n\\n");}
+                       .append("\n").append(a.optString("description")).append(" · ").append(a.optInt("progress")).append("/").append(a.optInt("target")).append("\n\n");}
                 new android.app.AlertDialog.Builder(MainActivity.this).setTitle("Мои достижения").setMessage(out.length()==0?"Пока нет достижений":out.toString()).setPositiveButton("Закрыть",null).show();
             }
             @Override public void onError(String error){android.widget.Toast.makeText(MainActivity.this,error,android.widget.Toast.LENGTH_LONG).show();}
@@ -2058,7 +2058,7 @@ public class MainActivity extends Activity {
         SupabaseClient.fetchNotificationsV2(currentDeviceId(), new SupabaseClient.Callback<org.json.JSONArray>() {
             @Override public void onSuccess(org.json.JSONArray rows) {
                 String[] labels = new String[rows.length()]; long[] ids = new long[rows.length()];
-                for(int i=0;i<rows.length();i++){org.json.JSONObject n=rows.optJSONObject(i);if(n==null)continue;ids[i]=n.optLong("id");labels[i]=(n.optBoolean("is_read")?"":"● ")+n.optString("title")+"\\n"+n.optString("message");}
+                for(int i=0;i<rows.length();i++){org.json.JSONObject n=rows.optJSONObject(i);if(n==null)continue;ids[i]=n.optLong("id");labels[i]=(n.optBoolean("is_read")?"":"● ")+n.optString("title")+"\n"+n.optString("message");}
                 new android.app.AlertDialog.Builder(MainActivity.this).setTitle("Уведомления").setItems(labels,(d,which)->SupabaseClient.markNotificationRead(currentDeviceId(),ids[which],new SupabaseClient.Callback<org.json.JSONObject>(){
                     @Override public void onSuccess(org.json.JSONObject result){showNotificationCenter();}
                     @Override public void onError(String error){android.widget.Toast.makeText(MainActivity.this,error,android.widget.Toast.LENGTH_LONG).show();}
