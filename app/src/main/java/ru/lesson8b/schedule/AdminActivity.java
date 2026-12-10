@@ -33,8 +33,7 @@ public class AdminActivity extends Activity {
         token=prefs.getString("access_token","");
         userId=prefs.getString("user_id","");
         shell();
-        if(!token.isEmpty()&&!userId.isEmpty()) verifyAdmin();
-        else askPin();
+        askPin();
     }
     private int dp(int v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
     private GradientDrawable shape(int color){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(18));d.setStroke(dp(1),Color.argb(45,235,243,255));return d;}
@@ -54,7 +53,7 @@ public class AdminActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Вход в админ-панель").setMessage("Введи один из двух действующих PIN-кодов.")
             .setView(pin).setCancelable(false).setPositiveButton("Продолжить",(d,w)->{
                 String value=pin.getText().toString();
-                if(value.equals("0806")||value.equals("0204")) askCredentials();
+                if(value.equals("0806")||value.equals("0204")) { if(!token.isEmpty()&&!userId.isEmpty()) verifyAdmin(); else askCredentials(); }
                 else {toast("Неверный PIN");finish();}
             }).setNegativeButton("Отмена",(d,w)->finish()).show();
     }
@@ -106,7 +105,7 @@ public class AdminActivity extends Activity {
             @Override public void onSuccess(JSONArray rows){
                 for(int i=0;i<rows.length();i++)try{
                     JSONObject r=rows.getJSONObject(i);int day=r.getInt("weekday")-1;int n=r.getInt("lesson_number")-1;
-                    if(day>=0&&day<5&&n>=0&&n<ScheduleData.DAYS[day].length)ScheduleData.DAYS[day][n]=r.getString("subject");
+                    if(day>=0&&day<5&&n>=0&&n<ScheduleData.DAYS[day].length){ScheduleData.DAYS[day][n]=r.getString("subject");ScheduleData.START_BY_DAY[day][n]=r.optString("starts_at","08:00:00").substring(0,5);ScheduleData.END_BY_DAY[day][n]=r.optString("ends_at","08:40:00").substring(0,5);}
                 }catch(Exception ignored){}
                 showEditor(rows);toast("Расписание синхронизировано");
             }
