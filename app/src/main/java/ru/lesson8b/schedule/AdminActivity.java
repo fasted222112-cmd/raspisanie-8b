@@ -448,12 +448,6 @@ public class AdminActivity extends Activity {
         roleParams.topMargin=dp(14);
         panel.addView(roleAction,roleParams);
 
-        adminAction.setGravity(Gravity.CENTER);
-        adminAction.setPadding(dp(10),dp(13),dp(10),dp(13));
-        adminAction.setBackground(shape(Color.rgb(38,39,43)));
-        LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2);
-        ap.topMargin=dp(14);
-        panel.addView(adminAction,ap);
         final EditText banReason=reason;
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle(name).setView(panel)
                 .setPositiveButton(banned?"Разбанить":"Заблокировать навсегда",(d,w)->{
