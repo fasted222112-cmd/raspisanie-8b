@@ -1,5 +1,7 @@
 package ru.lesson8b.schedule;
 
+import android.animation.ArgbEvaluator;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.DownloadManager;
 import android.content.BroadcastReceiver;
@@ -12,36 +14,59 @@ import android.os.Environment;
 import android.provider.Settings;
 import androidx.core.content.FileProvider;
 import android.content.SharedPreferences;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.os.Bundle;
 import android.os.Handler;
+import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Switch;
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.TextStyle;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
     private final Handler handler = new Handler();
-    private LinearLayout root, content, nav;
+    private FrameLayout root, navWrap;
+    private LinearLayout content, nav;
+    private View navIndicator, scrim;
+    private final NavIcon[] navIcons = new NavIcon[4];
     private int page = 0;
+    private int navShown = -1, navItemW = 0, slideDir = 0, backdropAccent = 0;
     private boolean brightAccent, compact;
     private SharedPreferences prefs;
     private long pendingDownload = -1;
     private BroadcastReceiver downloadReceiver;
+
+    // ───────── палитра ─────────
     private final int bg = Color.rgb(10, 14, 21);
     private final int white = Color.rgb(241, 245, 252);
-    private final int muted = Color.rgb(164, 176, 194);
+    private final int muted = Color.rgb(150, 162, 182);
+    private final int surface = Color.rgb(24, 31, 44);
     private int accent;
+
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
             if (page == 0 && content != null) showHome(false);
@@ -63,178 +88,938 @@ public class MainActivity extends Activity {
         showHome(true);
     }
 
+    // ═════════════════════════════════════════════════════════
+    //  ДИЗАЙН-СИСТЕМА
+    // ═════════════════════════════════════════════════════════
+
     private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + .5f); }
+
+    private int alpha(int c, int a) { return Color.argb(a, Color.red(c), Color.green(c), Color.blue(c)); }
+
+    private int mix(int a, int b, float t) {
+        return Color.rgb(
+            (int)(Color.red(a) + (Color.red(b) - Color.red(a)) * t),
+            (int)(Color.green(a) + (Color.green(b) - Color.green(a)) * t),
+            (int)(Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t));
+    }
+
+    /** Заливка стекла: светлее сверху, глубже снизу. */
     private GradientDrawable shape(int color, int stroke, int radius) {
-        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.argb(165,Math.min(255,Color.red(color)+24),Math.min(255,Color.green(color)+26),Math.min(255,Color.blue(color)+30)),Color.argb(145,Color.red(color),Color.green(color),Color.blue(color))});
+        GradientDrawable d;
+        if (Color.alpha(color) == 0) {
+            d = new GradientDrawable();
+            d.setColor(Color.TRANSPARENT);
+        } else {
+            d = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{ alpha(mix(color, Color.WHITE, .07f), 214), alpha(color, 196) });
+        }
         d.setCornerRadius(dp(radius));
         if (stroke != 0) d.setStroke(dp(1), stroke);
         return d;
     }
+
+    /** Многослойное стекло: заливка, (свечение), блик, тонкий контур. */
+    private Drawable glassLayers(int radius, int base, boolean glow) {
+        GradientDrawable fill = shape(base, 0, radius);
+
+        GradientDrawable sheen = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{ Color.argb(glow ? 36 : 28, 255, 255, 255), Color.argb(0, 255, 255, 255) });
+        sheen.setCornerRadius(dp(radius));
+
+        GradientDrawable rim = new GradientDrawable();
+        rim.setColor(Color.TRANSPARENT);
+        rim.setCornerRadius(dp(radius));
+        rim.setStroke(dp(1), Color.argb(glow ? 40 : 24, 235, 243, 255));
+
+        if (!glow) return new LayerDrawable(new Drawable[]{ fill, sheen, rim });
+
+        GradientDrawable g = new GradientDrawable();
+        g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        g.setGradientCenter(.96f, 0f);
+        g.setGradientRadius(dp(320));
+        g.setColors(new int[]{ alpha(accent, 84), alpha(accent, 0) });
+        g.setCornerRadius(dp(radius));
+        return new LayerDrawable(new Drawable[]{ fill, g, sheen, rim });
+    }
+
+    private Drawable glassDrawable(int radius, int base) { return glassLayers(radius, base, false); }
+    private Drawable heroDrawable() { return glassLayers(32, mix(surface, accent, .16f), true); }
+
+    /** Глубокий фон: градиент + два мягких световых пятна. */
+    private Drawable backdrop() {
+        int w = getResources().getDisplayMetrics().widthPixels;
+        GradientDrawable base = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            new int[]{ Color.rgb(16, 23, 36), Color.rgb(8, 11, 18), Color.rgb(11, 15, 25) });
+
+        GradientDrawable a = new GradientDrawable();
+        a.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        a.setGradientCenter(.92f, .02f);
+        a.setGradientRadius(w * 1.0f);
+        a.setColors(new int[]{ alpha(accent, 44), alpha(accent, 0) });
+
+        GradientDrawable b = new GradientDrawable();
+        b.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        b.setGradientCenter(.05f, .98f);
+        b.setGradientRadius(w * 1.1f);
+        b.setColors(new int[]{ alpha(mix(accent, Color.rgb(90, 80, 190), .6f), 32), Color.argb(0, 0, 0, 0) });
+
+        return new LayerDrawable(new Drawable[]{ base, a, b });
+    }
+
+    private GradientDrawable oval(int color) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.OVAL);
+        d.setColor(color);
+        return d;
+    }
+
+    // ───────── типографика ─────────
+
     private TextView label(String s, int size, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(s); t.setTextSize(size); t.setTextColor(color);
-        t.setLetterSpacing(size <= 11 ? .08f : 0f);
-        if (bold) t.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        else t.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        t.setLetterSpacing(size <= 11 ? .10f : (size >= 24 ? -.02f : 0f));
+        t.setTypeface(Typeface.create(size >= 24 ? "sans-serif-medium" : "sans-serif",
+            bold ? Typeface.BOLD : Typeface.NORMAL));
+        t.setIncludeFontPadding(false);
         return t;
     }
-    private LinearLayout column() { LinearLayout l=new LinearLayout(this); l.setOrientation(1); return l; }
-    private LinearLayout row() { LinearLayout l=new LinearLayout(this); l.setOrientation(0); l.setGravity(Gravity.CENTER_VERTICAL); return l; }
-    private void space(LinearLayout p,int h) { View v=new View(this); p.addView(v,new LinearLayout.LayoutParams(1,dp(h))); }
-    private LinearLayout.LayoutParams lp(int w,int h) { return new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h)); }
+
+    /** Крупный лёгкий заголовок. */
+    private TextView display(String s, int size, int color) {
+        TextView t = label(s, size, color, false);
+        t.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        return t;
+    }
+
+    private TextView chip(String s, int color, int fillAlpha, int textSize) {
+        TextView t = label(s, textSize, color, true);
+        t.setPadding(dp(11), dp(7), dp(11), dp(7));
+        GradientDrawable d = new GradientDrawable();
+        d.setCornerRadius(dp(14));
+        d.setColor(alpha(color, fillAlpha));
+        t.setBackground(d);
+        return t;
+    }
+
+    private String plural(int n, String one, String few, String many) {
+        int a = n % 100, b = n % 10;
+        if (a >= 11 && a <= 14) return many;
+        if (b == 1) return one;
+        if (b >= 2 && b <= 4) return few;
+        return many;
+    }
+
+    // ───────── базовые контейнеры ─────────
+
+    private LinearLayout column() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }
+    private LinearLayout row() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.HORIZONTAL); l.setGravity(Gravity.CENTER_VERTICAL); return l; }
+    private void space(LinearLayout p, int h) { View v = new View(this); p.addView(v, new LinearLayout.LayoutParams(1, dp(h))); }
+    private LinearLayout.LayoutParams lp(int w, int h) { return new LinearLayout.LayoutParams(w < 0 ? w : dp(w), h < 0 ? h : dp(h)); }
+
+    /** Добавить блок на всю ширину с отступом сверху. */
+    private void put(LinearLayout p, View v, int topDp) {
+        LinearLayout.LayoutParams q = lp(-1, -2);
+        q.topMargin = dp(topDp);
+        p.addView(v, q);
+    }
+
     private LinearLayout glass() {
-        LinearLayout c=column(); c.setPadding(dp(17),dp(16),dp(17),dp(16));
-        c.setBackground(shape(Color.rgb(29,36,49),Color.argb(48,235,243,255),24));
-        c.setElevation(dp(5));
-        c.setForeground(shape(Color.TRANSPARENT,Color.argb(24,255,255,255),24));
+        LinearLayout c = column();
+        c.setPadding(dp(18), dp(16), dp(18), dp(16));
+        c.setBackground(glassDrawable(26, surface));
+        c.setElevation(dp(6));
         return c;
     }
-    private void buildShell() {
-        root=column();
-        GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(19,27,40),Color.rgb(9,13,20),Color.rgb(14,20,30)});
-        root.setBackground(backdrop);
-        root.setPadding(dp(20),dp(22),dp(20),dp(12));
-        setContentView(root);
-        LinearLayout header=row();
-        LinearLayout brand=column();
-        brand.addView(label("8Б  /  SCHOOL",10,accent,true));
-        TextView title=label("Расписание",27,white,true);
-        LinearLayout.LayoutParams t=lp(-2,-2); t.topMargin=dp(4); brand.addView(title,t);
-        header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
-        TextView date=label(LocalDate.now().format(DateTimeFormatter.ofPattern("dd MMM",new Locale("ru"))).toUpperCase(),11,muted,true);
-        date.setPadding(dp(12),dp(9),dp(12),dp(9)); date.setBackground(shape(Color.rgb(29,36,49),Color.argb(45,235,243,255),30));
-        header.addView(date);
-        root.addView(header);
-        content=column(); LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,0,1); cp.topMargin=dp(18); cp.bottomMargin=dp(10); root.addView(content,cp);
-        nav=row(); nav.setPadding(dp(5),dp(6),dp(5),dp(6)); nav.setBackground(shape(Color.rgb(22,28,39),Color.argb(38,235,243,255),25));
-        root.addView(nav,lp(-1,60)); updateNav();
-    }
-    private void updateNav() {
-        nav.removeAllViews();
-        String[] names={"Сегодня","Неделя","Настройки","О приложении"};
-        String[] icons={"◷","▦","⚙","✦"};
-        for(int i=0;i<4;i++) {
-            final int index=i;
-            LinearLayout item=column(); item.setGravity(Gravity.CENTER);
-            TextView tx=label(icons[i]+"  "+names[i],11,page==i?accent:muted,true);
-            tx.setGravity(Gravity.CENTER); item.addView(tx);
-            if(page==i) { item.setBackground(shape(Color.rgb(43,54,72),Color.argb(65,210,222,242),18)); }
-            item.setOnClickListener(v->{page=index; updateNav(); if(index==0)showHome(true); else if(index==1)showWeek(); else if(index==2)showSettings(); else showAbout();});
-            nav.addView(item,new LinearLayout.LayoutParams(0,-1,1));
-        }
-    }
-    private void startContent(boolean animate) {
-        content.removeAllViews();
-        if(animate){content.setAlpha(0f);content.setTranslationY(dp(12));content.animate().alpha(1f).translationY(0).setDuration(280).setInterpolator(new DecelerateInterpolator()).start();}
-    }
-    private void showHome(boolean animate) {
-        startContent(animate);
-        DayOfWeek day=LocalDate.now().getDayOfWeek(); LocalTime now=LocalTime.now();
-        LinearLayout hero=glass();
-        TextView eyebrow=label(ScheduleData.dayName(day).toUpperCase(Locale.ROOT)+"  ·  СЕГОДНЯ",10,accent,true);
-        hero.addView(eyebrow); space(hero,12);
-        hero.addView(label(ScheduleData.currentSubject(day,now),25,white,true)); space(hero,7);
-        hero.addView(label(ScheduleData.statusNow(day,now),13,muted,false)); space(hero,15);
-        TextView remain=label(ScheduleData.remaining(day,now),13,accent,true);
-        remain.setPadding(dp(11),dp(8),dp(11),dp(8)); remain.setBackground(shape(Color.rgb(40,52,70),Color.argb(55,210,222,242),14)); hero.addView(remain);
-        content.addView(hero,lp(-1,-2));
-        LinearLayout top=row(); top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView heading=label("ТВОИ УРОКИ",12,white,true); top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
-        top.addView(label(String.format(Locale.getDefault(),"%d занятий",ScheduleData.subjects(day).length),11,muted,false));
-        LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(22);tp.bottomMargin=dp(11);content.addView(top,tp);
-        addDayList(day);
-        TextView footer=label("РАСПИСАНИЕ 8Б",10,muted,false); footer.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams fp=lp(-1,-2);fp.topMargin=dp(12);content.addView(footer,fp);
-    }
-    private void addDayList(DayOfWeek day) {
-        ScrollView sc=new ScrollView(this); sc.setFillViewport(false);
-        LinearLayout list=column(); String[] subjects=ScheduleData.subjects(day);
-        if(subjects.length==0){LinearLayout c=glass();c.addView(label("Выходной. Время перезагрузиться.",16,white,true));list.addView(c);}
-        for(int i=0;i<subjects.length;i++) {
-            final int n=i;
-            LinearLayout item=row(); item.setPadding(dp(14),dp(compact?10:13),dp(14),dp(compact?10:13));
-            item.setBackground(shape(isCurrent(day,i)?Color.rgb(43,56,76):Color.rgb(27,35,49),isCurrent(day,i)?accent:Color.argb(42,235,243,255),18));
-            LinearLayout num=column();num.setGravity(Gravity.CENTER);
-            TextView number=label(String.format(Locale.US,"%02d",i+1),14,isCurrent(day,i)?accent:muted,true);num.addView(number);
-            item.addView(num,lp(32,-2));
-            LinearLayout info=column();info.setPadding(dp(12),0,0,0);
-            info.addView(label(subjects[i],15,white,true));
-            TextView time=label(ScheduleData.start(day,i)+" — "+ScheduleData.end(day,i),11,muted,false);
-            LinearLayout.LayoutParams q=lp(-2,-2);q.topMargin=dp(4);info.addView(time,q);
-            item.addView(info,new LinearLayout.LayoutParams(0,-2,1));
-            if(isCurrent(day,i))item.addView(label("СЕЙЧАС",9,accent,true));
-            LinearLayout.LayoutParams p=lp(-1,-2);p.bottomMargin=dp(8);list.addView(item,p);
-        }
-        sc.addView(list);content.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
-    }
-    private boolean isCurrent(DayOfWeek d,int i){LocalTime n=LocalTime.now();return d==LocalDate.now().getDayOfWeek()&&!n.isBefore(LocalTime.parse(ScheduleData.start(d,i)))&&n.isBefore(LocalTime.parse(ScheduleData.end(d,i)));}
-    private void showWeek() {
-        startContent(true);
-        content.addView(label("ПЯТЬ ДНЕЙ — ОДИН ПЛАН",10,accent,true));space(content,7);
-        content.addView(label("Неделя 8Б",25,white,true));space(content,15);
-        ScrollView sc=new ScrollView(this);LinearLayout list=column();
-        for(int i=0;i<5;i++){
-            final int ix=i; DayOfWeek d=DayOfWeek.of(i+1);
-            LinearLayout card=glass(); LinearLayout head=row();
-            head.addView(label(ScheduleData.dayName(d),16,white,true),new LinearLayout.LayoutParams(0,-2,1));
-            head.addView(label(String.format(Locale.getDefault(),"%d уроков",ScheduleData.subjects(d).length),10,accent,true));
-            card.addView(head);space(card,10);
-            String[] ss=ScheduleData.subjects(d);
-            for(int j=0;j<ss.length;j++){
-                card.addView(label((j+1)+".  "+ss[j]+"     "+ScheduleData.start(d,j),12,muted,false));
-                if(j<ss.length-1)space(card,7);
+
+    /** Мягкая реакция на нажатие; клики обрабатываются как раньше. */
+    private void press(final View v) {
+        v.setOnTouchListener((view, e) -> {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    view.animate().scaleX(.95f).scaleY(.95f).setDuration(110)
+                        .setInterpolator(new DecelerateInterpolator()).start();
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(260)
+                        .setInterpolator(new OvershootInterpolator(2.2f)).start();
+                    break;
             }
-            LinearLayout.LayoutParams p=lp(-1,-2);p.bottomMargin=dp(10);list.addView(card,p);
+            return false;
+        });
+    }
+
+    private StateListDrawable pressedBg() {
+        StateListDrawable s = new StateListDrawable();
+        GradientDrawable p = new GradientDrawable();
+        p.setCornerRadius(dp(22));
+        p.setColor(alpha(Color.WHITE, 18));
+        GradientDrawable n = new GradientDrawable();
+        n.setCornerRadius(dp(22));
+        n.setColor(Color.TRANSPARENT);
+        s.addState(new int[]{ android.R.attr.state_pressed }, p);
+        s.addState(new int[]{}, n);
+        s.setEnterFadeDuration(60);
+        s.setExitFadeDuration(240);
+        return s;
+    }
+
+    // ───────── иконки навигации (рисуются кодом, без шрифтов) ─────────
+
+    private class NavIcon extends View {
+        private final int type;
+        private int color = muted;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF rf = new RectF();
+
+        NavIcon(int type) {
+            super(MainActivity.this);
+            this.type = type;
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeJoin(Paint.Join.ROUND);
+            p.setStrokeWidth(1.9f);
         }
-        sc.addView(list);content.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+
+        void setColor(int c) { color = c; invalidate(); }
+
+        void tint(int target, boolean animate) {
+            if (!animate) { setColor(target); return; }
+            ValueAnimator va = ValueAnimator.ofObject(new ArgbEvaluator(), color, target);
+            va.setDuration(260);
+            va.addUpdateListener(a -> setColor((Integer) a.getAnimatedValue()));
+            va.start();
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float u = getWidth() / 24f;
+            c.save();
+            c.scale(u, u);
+            p.setColor(color);
+            p.setStyle(Paint.Style.STROKE);
+            switch (type) {
+                case 0: // часы
+                    c.drawCircle(12, 12, 9f, p);
+                    c.drawLine(12, 12, 12, 7f, p);
+                    c.drawLine(12, 12, 15.4f, 14.2f, p);
+                    break;
+                case 1: // сетка недели
+                    for (int i = 0; i < 4; i++) {
+                        float x = 3f + (i % 2) * 10f, y = 3f + (i / 2) * 10f;
+                        rf.set(x, y, x + 8f, y + 8f);
+                        c.drawRoundRect(rf, 2.6f, 2.6f, p);
+                    }
+                    break;
+                case 2: // ползунки
+                    float[] ys = { 6f, 12f, 18f }, ks = { 8f, 16f, 10f };
+                    for (int i = 0; i < 3; i++) {
+                        c.drawLine(3f, ys[i], ks[i] - 3.4f, ys[i], p);
+                        c.drawLine(ks[i] + 3.4f, ys[i], 21f, ys[i], p);
+                        c.drawCircle(ks[i], ys[i], 2.2f, p);
+                    }
+                    break;
+                default: // информация
+                    c.drawCircle(12, 12, 9f, p);
+                    c.drawLine(12, 11f, 12, 16.5f, p);
+                    p.setStyle(Paint.Style.FILL);
+                    c.drawCircle(12, 7.8f, 1.2f, p);
+                    break;
+            }
+            c.restore();
+        }
     }
-    private void showSettings() {
-        startContent(true);
-        content.addView(label("ПЕРСОНАЛИЗАЦИЯ",10,accent,true));space(content,7);
-        content.addView(label("Настройки",25,white,true));space(content,16);
-        LinearLayout a=glass();a.addView(label("Внешний вид",17,white,true));space(a,5);
-        a.addView(label("Настрой приложение под себя",12,muted,false));space(a,13);
-        addToggle(a,"Светлый акцент","Мягкий холодный оттенок",brightAccent,v->{brightAccent=v;savePrefs();});
-        addToggle(a,"Компактные уроки","Показывать расписание плотнее",compact,v->{compact=v;savePrefs();});
-        content.addView(a,lp(-1,-2));space(content,12);
-        LinearLayout b=glass();b.addView(label("О приложении",17,white,true));space(b,8);
-        b.addView(label("Расписание 8Б · версия 1.1",13,muted,false));space(b,5);
-        b.addView(label("Виджет обновляется автоматически. Настройки сохраняются на устройстве.",12,muted,false));
-        space(b,13);
-        TextView update=label("↻   ПРОВЕРИТЬ ОБНОВЛЕНИЯ",12,accent,true);
-        update.setGravity(Gravity.CENTER);update.setPadding(dp(12),dp(13),dp(12),dp(13));
-        update.setBackground(shape(Color.rgb(48,63,83),Color.argb(95,210,226,248),18));
-        update.setOnClickListener(v->checkForUpdates());b.addView(update);
-        content.addView(b,lp(-1,-2));space(content,12);
-        LinearLayout admin=glass();
-        admin.addView(label("Администрирование",17,white,true));space(admin,6);
-        admin.addView(label("Изменение общего расписания и история правок",12,muted,false));space(admin,12);
-        TextView openAdmin=label("ОТКРЫТЬ АДМИН-ПАНЕЛЬ  →",12,accent,true);
-        openAdmin.setPadding(dp(12),dp(13),dp(12),dp(13));
-        openAdmin.setBackground(shape(Color.rgb(42,54,72),Color.argb(75,210,222,242),16));
-        openAdmin.setOnClickListener(v->startActivity(new android.content.Intent(this,AdminActivity.class)));
-        admin.addView(openAdmin);content.addView(admin,lp(-1,-2));
+
+    // ───────── кольцо оставшегося времени ─────────
+
+    private class RingView extends View {
+        private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF box = new RectF();
+        private float progress;
+
+        RingView(int color) {
+            super(MainActivity.this);
+            float w = dp(7);
+            track.setStyle(Paint.Style.STROKE); track.setStrokeWidth(w); track.setColor(alpha(white, 26));
+            arc.setStyle(Paint.Style.STROKE); arc.setStrokeWidth(w); arc.setStrokeCap(Paint.Cap.ROUND); arc.setColor(color);
+        }
+
+        void setProgress(float p) { progress = p; invalidate(); }
+
+        @Override protected void onDraw(Canvas c) {
+            float h = arc.getStrokeWidth() / 2f;
+            box.set(h, h, getWidth() - h, getHeight() - h);
+            c.drawArc(box, 0, 360, false, track);
+            if (progress > 0f) c.drawArc(box, -90, 360f * progress, false, arc);
+        }
     }
+
+    // ═════════════════════════════════════════════════════════
+    //  ОБОЛОЧКА И НАВИГАЦИЯ
+    // ═════════════════════════════════════════════════════════
+
+    private void buildShell() {
+        root = new FrameLayout(this);
+        backdropAccent = accent;
+        root.setBackground(backdrop());
+        setContentView(root);
+
+        content = column();
+        content.setPadding(dp(20), dp(20), dp(20), 0);
+        root.addView(content, new FrameLayout.LayoutParams(-1, -1));
+
+        // затемнение под плавающей панелью
+        scrim = new View(this);
+        scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{ Color.argb(0, 9, 13, 21), Color.argb(215, 9, 13, 21) }));
+        root.addView(scrim, new FrameLayout.LayoutParams(-1, dp(150), Gravity.BOTTOM));
+
+        buildNav();
+
+        root.setOnApplyWindowInsetsListener((v, ins) -> {
+            int top = ins.getSystemWindowInsetTop(), bottom = ins.getSystemWindowInsetBottom();
+            content.setPadding(dp(20), dp(20) + top, dp(20), 0);
+            FrameLayout.LayoutParams np = (FrameLayout.LayoutParams) navWrap.getLayoutParams();
+            np.bottomMargin = dp(14) + bottom;
+            navWrap.setLayoutParams(np);
+            FrameLayout.LayoutParams sp = (FrameLayout.LayoutParams) scrim.getLayoutParams();
+            sp.height = dp(150) + bottom;
+            scrim.setLayoutParams(sp);
+            return ins;
+        });
+    }
+
+    private void buildNav() {
+        navWrap = new FrameLayout(this);
+        navWrap.setPadding(dp(6), dp(6), dp(6), dp(6));
+        navWrap.setBackground(glassDrawable(32, Color.rgb(20, 27, 40)));
+        navWrap.setElevation(dp(16));
+
+        navIndicator = new View(this);
+        navWrap.addView(navIndicator, new FrameLayout.LayoutParams(dp(60), -1));
+
+        nav = row();
+        navWrap.addView(nav, new FrameLayout.LayoutParams(-1, -1));
+
+        String[] names = { "Сегодня", "Неделя", "Настройки", "О приложении" };
+        for (int i = 0; i < 4; i++) {
+            final int index = i;
+            LinearLayout item = column();
+            item.setGravity(Gravity.CENTER);
+
+            NavIcon ic = new NavIcon(i);
+            navIcons[i] = ic;
+            item.addView(ic, lp(24, 24));
+
+            TextView tx = label(names[i], 10, muted, true);
+            tx.setLetterSpacing(.02f);
+            tx.setMaxLines(1);
+            tx.setEllipsize(TextUtils.TruncateAt.END);
+            tx.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams tp = lp(-2, -2);
+            tp.topMargin = dp(4);
+            item.addView(tx, tp);
+
+            press(item);
+            item.setOnClickListener(v -> {
+                slideDir = index > page ? 1 : (index < page ? -1 : 0);
+                page = index;
+                updateNav();
+                if (index == 0) showHome(true);
+                else if (index == 1) showWeek();
+                else if (index == 2) showSettings();
+                else showAbout();
+            });
+            nav.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
+        }
+
+        FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(-1, dp(68), Gravity.BOTTOM);
+        np.setMargins(dp(20), 0, dp(20), dp(14));
+        root.addView(navWrap, np);
+
+        navWrap.addOnLayoutChangeListener((view, left, top, right, bottom, oL, oT, oR, oB) -> {
+            int w = (right - left - dp(12)) / 4;
+            if (w != navItemW && w > 0) {
+                navItemW = w;
+                FrameLayout.LayoutParams ip = (FrameLayout.LayoutParams) navIndicator.getLayoutParams();
+                ip.width = w;
+                navIndicator.setLayoutParams(ip);
+                navIndicator.setTranslationX(page * w);
+            }
+        });
+
+        updateNav();
+    }
+
+    private void updateNav() {
+        if (root != null && backdropAccent != accent) {
+            backdropAccent = accent;
+            root.setBackground(backdrop());
+        }
+
+        GradientDrawable ind = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{ alpha(accent, 54), alpha(accent, 22) });
+        ind.setCornerRadius(dp(26));
+        ind.setStroke(dp(1), alpha(accent, 44));
+        navIndicator.setBackground(ind);
+
+        boolean first = navShown < 0;
+        if (navItemW > 0) {
+            if (first) navIndicator.setTranslationX(page * navItemW);
+            else navIndicator.animate().translationX(page * navItemW).setDuration(420)
+                .setInterpolator(new OvershootInterpolator(.9f)).start();
+        }
+
+        for (int i = 0; i < 4; i++) {
+            boolean on = page == i;
+            navIcons[i].tint(on ? accent : muted, !first);
+            LinearLayout item = (LinearLayout) nav.getChildAt(i);
+            TextView tx = (TextView) item.getChildAt(1);
+            tx.setTextColor(on ? white : muted);
+            if (on && navShown != i && !first) {
+                navIcons[i].setScaleX(.78f);
+                navIcons[i].setScaleY(.78f);
+                navIcons[i].animate().scaleX(1f).scaleY(1f).setDuration(420)
+                    .setInterpolator(new OvershootInterpolator(2.4f)).start();
+            }
+        }
+        navShown = page;
+    }
+
+    /** Переход между экранами: направленное скольжение + каскад карточек. */
+    private void startContent(boolean animate) {
+        if (!animate) { content.removeAllViews(); return; }
+
+        content.animate().cancel();
+        content.removeAllViews();
+        int dir = slideDir;
+        slideDir = 0;
+
+        content.setAlpha(0f);
+        content.setTranslationX(dir * dp(28));
+        content.setTranslationY(dir == 0 ? dp(10) : 0);
+        content.animate().alpha(1f).translationX(0).translationY(0)
+            .setDuration(300).setInterpolator(new DecelerateInterpolator(1.6f)).start();
+
+        content.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                content.getViewTreeObserver().removeOnPreDrawListener(this);
+                ViewGroup target = content;
+                if (content.getChildCount() == 1 && content.getChildAt(0) instanceof ScrollView) {
+                    ScrollView sv = (ScrollView) content.getChildAt(0);
+                    if (sv.getChildCount() == 1 && sv.getChildAt(0) instanceof ViewGroup)
+                        target = (ViewGroup) sv.getChildAt(0);
+                }
+                int n = Math.min(target.getChildCount(), 12);
+                for (int i = 0; i < n; i++) {
+                    View c = target.getChildAt(i);
+                    c.setAlpha(0f);
+                    c.setTranslationY(dp(18));
+                    c.animate().alpha(1f).translationY(0)
+                        .setStartDelay(40L + i * 45L).setDuration(380)
+                        .setInterpolator(new DecelerateInterpolator(1.8f)).start();
+                }
+                return true;
+            }
+        });
+    }
+
+    /** Прокручиваемый экран: возвращает колонку, в которую добавляются блоки. */
+    private LinearLayout screen() {
+        ScrollView sc = new ScrollView(this);
+        sc.setVerticalScrollBarEnabled(false);
+        sc.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        sc.setClipToPadding(false);
+        sc.setPadding(0, 0, 0, dp(124)); // место под плавающую панель
+        LinearLayout list = column();
+        sc.addView(list, new FrameLayout.LayoutParams(-1, -2));
+        content.addView(sc, new LinearLayout.LayoutParams(-1, 0, 1));
+        return list;
+    }
+
+    private int currentScroll() {
+        if (content != null && content.getChildCount() > 0 && content.getChildAt(0) instanceof ScrollView)
+            return ((ScrollView) content.getChildAt(0)).getScrollY();
+        return 0;
+    }
+
+    private void restoreScroll(LinearLayout list, final int y) {
+        final View sv = (View) list.getParent();
+        sv.post(() -> sv.scrollTo(0, y));
+    }
+
+    // ═════════════════════════════════════════════════════════
+    //  ГЛАВНЫЙ ЭКРАН
+    // ═════════════════════════════════════════════════════════
+
+    private void showHome(boolean animate) {
+        int keepY = animate ? 0 : currentScroll();
+        startContent(animate);
+        LinearLayout list = screen();
+        Locale ru = new Locale("ru");
+        DayOfWeek day = LocalDate.now().getDayOfWeek();
+        LocalTime now = LocalTime.now();
+        int hour = now.getHour();
+        String greet = hour < 5 ? "Доброй ночи" : hour < 12 ? "Доброе утро" : hour < 18 ? "Добрый день" : "Добрый вечер";
+
+        // шапка
+        LinearLayout head = row();
+        LinearLayout hl = column();
+        hl.addView(label(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", ru)).toUpperCase(ru), 10, accent, true), lp(-2, -2));
+        LinearLayout.LayoutParams gp = lp(-2, -2);
+        gp.topMargin = dp(8);
+        hl.addView(display(greet, 36, white), gp);
+        head.addView(hl, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView badge = label("8Б", 13, accent, true);
+        badge.setGravity(Gravity.CENTER);
+        badge.setBackground(glassDrawable(22, surface));
+        head.addView(badge, lp(44, 44));
+        put(list, head, 0);
+
+        // карточка текущего урока
+        int idx = currentIndex(day);
+        LinearLayout hero = row();
+        hero.setPadding(dp(22), dp(22), dp(22), dp(22));
+        hero.setBackground(heroDrawable());
+        hero.setElevation(dp(10));
+
+        LinearLayout info = column();
+        info.addView(label(idx >= 0 ? "СЕЙЧАС" : ScheduleData.dayName(day).toUpperCase(Locale.ROOT) + "  ·  СЕГОДНЯ", 10, accent, true), lp(-2, -2));
+        LinearLayout.LayoutParams sp = lp(-2, -2); sp.topMargin = dp(12);
+        info.addView(label(ScheduleData.currentSubject(day, now), 28, white, true), sp);
+        LinearLayout.LayoutParams st = lp(-2, -2); st.topMargin = dp(8);
+        info.addView(label(ScheduleData.statusNow(day, now), 13, muted, false), st);
+        LinearLayout.LayoutParams rp = lp(-2, -2); rp.topMargin = dp(16);
+        info.addView(chip(ScheduleData.remaining(day, now), accent, 28, 12), rp);
+        hero.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+
+        if (idx >= 0) {
+            LinearLayout.LayoutParams ringLp = lp(96, 96);
+            ringLp.leftMargin = dp(14);
+            hero.addView(buildRing(day, idx, now, animate), ringLp);
+        }
+        put(list, hero, 22);
+
+        // заголовок списка
+        LinearLayout sec = row();
+        sec.addView(label("ТВОИ УРОКИ", 11, muted, true), new LinearLayout.LayoutParams(0, -2, 1));
+        int n = ScheduleData.subjects(day).length;
+        sec.addView(label(n + " " + plural(n, "урок", "урока", "уроков"), 11, muted, false));
+        put(list, sec, 28);
+
+        addTimeline(list, day);
+        if (keepY > 0) restoreScroll(list, keepY);
+    }
+
+    private View buildRing(DayOfWeek day, int idx, LocalTime now, boolean animate) {
+        float p = 0f;
+        long mins = 0;
+        try {
+            LocalTime s = LocalTime.parse(ScheduleData.start(day, idx));
+            LocalTime e = LocalTime.parse(ScheduleData.end(day, idx));
+            long total = Duration.between(s, e).getSeconds();
+            long left = Duration.between(now, e).getSeconds();
+            if (total > 0) {
+                p = Math.max(0f, Math.min(1f, 1f - (float) left / total));
+                mins = (Math.max(left, 0) + 59) / 60;
+            }
+        } catch (Exception ignored) {}
+
+        final RingView ring = new RingView(accent);
+        FrameLayout f = new FrameLayout(this);
+        f.addView(ring, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout mid = column();
+        mid.setGravity(Gravity.CENTER);
+        mid.addView(label(String.valueOf(mins), 26, white, true), lp(-2, -2));
+        mid.addView(label("МИН", 9, muted, true), lp(-2, -2));
+        f.addView(mid, new FrameLayout.LayoutParams(-1, -1));
+
+        final float target = p;
+        if (animate) {
+            ValueAnimator va = ValueAnimator.ofFloat(0f, target);
+            va.setDuration(900);
+            va.setStartDelay(250);
+            va.setInterpolator(new DecelerateInterpolator(2f));
+            va.addUpdateListener(a -> ring.setProgress((Float) a.getAnimatedValue()));
+            va.start();
+        } else ring.setProgress(target);
+        return f;
+    }
+
+    /** Таймлайн дня: точки на линии, текущий урок выделен стеклянной «пилюлей». */
+    private void addTimeline(LinearLayout list, DayOfWeek day) {
+        String[] subjects = ScheduleData.subjects(day);
+        if (subjects.length == 0) {
+            LinearLayout c = glass();
+            c.addView(label("Выходной. Время перезагрузиться.", 16, white, true));
+            put(list, c, 14);
+            return;
+        }
+        for (int i = 0; i < subjects.length; i++) {
+            boolean cur = isCurrent(day, i);
+            boolean past = !cur && isPast(day, i);
+            boolean first = i == 0, last = i == subjects.length - 1;
+
+            LinearLayout r = row();
+            r.setGravity(Gravity.TOP);
+
+            // время
+            LinearLayout tc = column();
+            tc.setPadding(0, cur ? dp(12) : dp(1), 0, 0);
+            tc.addView(label(ScheduleData.start(day, i), 14, cur ? white : (past ? alpha(muted, 120) : alpha(white, 225)), true), lp(-2, -2));
+            LinearLayout.LayoutParams et = lp(-2, -2); et.topMargin = dp(3);
+            tc.addView(label(ScheduleData.end(day, i), 10, alpha(muted, past ? 110 : 190), false), et);
+            r.addView(tc, lp(46, -2));
+
+            // рельс с точкой
+            FrameLayout rail = new FrameLayout(this);
+            int dotTop = cur ? dp(17) : dp(6);
+            int dotSize = dp(10);
+            int center = dotTop + dotSize / 2;
+            if (subjects.length > 1) {
+                View line = new View(this);
+                line.setBackgroundColor(alpha(white, past ? 14 : 26));
+                FrameLayout.LayoutParams ll = new FrameLayout.LayoutParams(dp(2), last ? center : -1, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+                if (first) ll.topMargin = center;
+                rail.addView(line, ll);
+            }
+            if (cur) {
+                View halo = new View(this);
+                halo.setBackground(oval(alpha(accent, 56)));
+                rail.addView(halo, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.TOP | Gravity.CENTER_HORIZONTAL))
+                ;
+                ((FrameLayout.LayoutParams) halo.getLayoutParams()).topMargin = center - dp(10);
+            }
+            View dot = new View(this);
+            dot.setBackground(oval(cur ? accent : (past ? alpha(muted, 110) : alpha(white, 90))));
+            FrameLayout.LayoutParams dl = new FrameLayout.LayoutParams(dotSize, dotSize, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            dl.topMargin = dotTop;
+            rail.addView(dot, dl);
+            r.addView(rail, new LinearLayout.LayoutParams(dp(24), -1));
+
+            // содержимое
+            LinearLayout outer = column();
+            outer.setPadding(dp(6), 0, 0, last ? 0 : dp(compact ? 8 : 12));
+            LinearLayout pill = column();
+            if (cur) {
+                pill.setPadding(dp(16), dp(12), dp(16), dp(12));
+                pill.setBackground(glassDrawable(20, mix(surface, accent, .22f)));
+                pill.setElevation(dp(6));
+            }
+            LinearLayout sr = row();
+            sr.addView(label(subjects[i], cur ? 17 : 15, cur ? white : (past ? alpha(muted, 140) : white), true),
+                new LinearLayout.LayoutParams(0, -2, 1));
+            if (cur) sr.addView(chip("СЕЙЧАС", accent, 34, 9));
+            pill.addView(sr, lp(-1, -2));
+            if (!compact || cur) {
+                LinearLayout.LayoutParams nn = lp(-2, -2); nn.topMargin = dp(4);
+                pill.addView(label("Урок " + (i + 1), 11, alpha(muted, past ? 120 : 200), false), nn);
+            }
+            outer.addView(pill, lp(-1, -2));
+            r.addView(outer, new LinearLayout.LayoutParams(0, -2, 1));
+
+            put(list, r, i == 0 ? 16 : 0);
+        }
+    }
+
+    private boolean isCurrent(DayOfWeek d, int i) {
+        LocalTime n = LocalTime.now();
+        return d == LocalDate.now().getDayOfWeek()
+            && !n.isBefore(LocalTime.parse(ScheduleData.start(d, i)))
+            && n.isBefore(LocalTime.parse(ScheduleData.end(d, i)));
+    }
+
+    private boolean isPast(DayOfWeek d, int i) {
+        try {
+            return d == LocalDate.now().getDayOfWeek()
+                && !LocalTime.now().isBefore(LocalTime.parse(ScheduleData.end(d, i)));
+        } catch (Exception e) { return false; }
+    }
+
+    private int currentIndex(DayOfWeek d) {
+        int n = ScheduleData.subjects(d).length;
+        for (int i = 0; i < n; i++) {
+            try { if (isCurrent(d, i)) return i; } catch (Exception ignored) {}
+        }
+        return -1;
+    }
+
+    // ═════════════════════════════════════════════════════════
+    //  НЕДЕЛЯ
+    // ═════════════════════════════════════════════════════════
+
+    private void showWeek() { showWeek(true); }
+
+    private void showWeek(boolean animate) {
+        int keepY = animate ? 0 : currentScroll();
+        startContent(animate);
+        LinearLayout list = screen();
+        Locale ru = new Locale("ru");
+
+        list.addView(label("ПЯТЬ ДНЕЙ — ОДИН ПЛАН", 10, accent, true), lp(-2, -2));
+        LinearLayout.LayoutParams tp = lp(-2, -2); tp.topMargin = dp(8);
+        list.addView(display("Неделя", 36, white), tp);
+
+        DayOfWeek today = LocalDate.now().getDayOfWeek();
+        for (int i = 0; i < 5; i++) {
+            final DayOfWeek d = DayOfWeek.of(i + 1);
+            boolean isToday = d == today;
+            String[] ss = ScheduleData.subjects(d);
+
+            LinearLayout card = row();
+            card.setGravity(Gravity.TOP);
+            card.setPadding(dp(12), dp(12), dp(16), dp(14));
+            card.setBackground(isToday ? heroDrawable() : glassDrawable(26, surface));
+            card.setElevation(dp(isToday ? 8 : 4));
+
+            // левый «бейдж» дня
+            LinearLayout badge = column();
+            badge.setGravity(Gravity.CENTER);
+            badge.setPadding(0, dp(14), 0, dp(14));
+            int tint = isToday ? accent : Color.WHITE;
+            GradientDrawable bd = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{ alpha(tint, isToday ? 62 : 24), alpha(tint, isToday ? 24 : 8) });
+            bd.setCornerRadius(dp(20));
+            badge.setBackground(bd);
+            badge.addView(label(d.getDisplayName(TextStyle.SHORT, ru).toUpperCase(ru), 20, isToday ? accent : white, true), lp(-2, -2));
+            LinearLayout.LayoutParams cp = lp(-2, -2); cp.topMargin = dp(4);
+            badge.addView(label(ss.length + " " + plural(ss.length, "урок", "урока", "уроков"), 10, muted, false), cp);
+            card.addView(badge, new LinearLayout.LayoutParams(dp(66), -2));
+
+            // правая часть
+            LinearLayout right = column();
+            right.setPadding(dp(16), dp(2), 0, 0);
+            LinearLayout hr = row();
+            hr.addView(label(ScheduleData.dayName(d), 16, white, true), new LinearLayout.LayoutParams(0, -2, 1));
+            if (isToday) hr.addView(label("СЕГОДНЯ", 9, accent, true));
+            right.addView(hr, lp(-1, -2));
+
+            for (int j = 0; j < ss.length; j++) {
+                boolean cur = isCurrent(d, j);
+                LinearLayout lr = row();
+                lr.addView(label(ScheduleData.start(d, j), 11, muted, false), lp(40, -2));
+                String subj = ss[j] == null || ss[j].isEmpty() ? "—" : ss[j];
+                lr.addView(label(subj, 13, cur ? accent : alpha(white, 220), cur), new LinearLayout.LayoutParams(0, -2, 1));
+                LinearLayout.LayoutParams q = lp(-1, -2);
+                q.topMargin = dp(j == 0 ? 11 : 7);
+                right.addView(lr, q);
+            }
+            card.addView(right, new LinearLayout.LayoutParams(0, -2, 1));
+            put(list, card, i == 0 ? 22 : 12);
+        }
+        if (keepY > 0) restoreScroll(list, keepY);
+    }
+
+    // ═════════════════════════════════════════════════════════
+    //  НАСТРОЙКИ
+    // ═════════════════════════════════════════════════════════
+
+    private void showSettings() { showSettings(true); }
+
+    private void showSettings(boolean animate) {
+        startContent(animate);
+        LinearLayout list = screen();
+
+        list.addView(label("ПЕРСОНАЛИЗАЦИЯ", 10, accent, true), lp(-2, -2));
+        LinearLayout.LayoutParams tp = lp(-2, -2); tp.topMargin = dp(8);
+        list.addView(display("Настройки", 36, white), tp);
+
+        put(list, sectionLabel("Внешний вид"), 26);
+        LinearLayout g1 = group();
+        addToggle(g1, "Светлый акцент", "Мягкий холодный оттенок", brightAccent, v -> { brightAccent = v; savePrefs(); });
+        divider(g1);
+        addToggle(g1, "Компактные уроки", "Показывать расписание плотнее", compact, v -> { compact = v; savePrefs(); });
+        put(list, g1, 10);
+
+        put(list, sectionLabel("Приложение"), 26);
+        LinearLayout g2 = group();
+        addValueRow(g2, "Версия", "Расписание 8Б", versionName());
+        divider(g2);
+        addActionRow(g2, "Проверить обновления", "Скачать новую версию, если она вышла", "↻", v -> checkForUpdates());
+        put(list, g2, 10);
+
+        put(list, sectionLabel("Администрирование"), 26);
+        LinearLayout g3 = group();
+        addActionRow(g3, "Админ-панель", "Изменение общего расписания и история правок", "›",
+            v -> startActivity(new android.content.Intent(this, AdminActivity.class)));
+        put(list, g3, 10);
+    }
+
+    private TextView sectionLabel(String s) {
+        TextView t = label(s.toUpperCase(new Locale("ru")), 11, muted, true);
+        t.setPadding(dp(6), 0, 0, 0);
+        return t;
+    }
+
+    private LinearLayout group() {
+        LinearLayout g = column();
+        g.setPadding(dp(4), dp(4), dp(4), dp(4));
+        g.setBackground(glassDrawable(26, surface));
+        g.setElevation(dp(4));
+        return g;
+    }
+
+    private void divider(LinearLayout g) {
+        View d = new View(this);
+        d.setBackgroundColor(alpha(white, 18));
+        LinearLayout.LayoutParams q = lp(-1, 0);
+        q.height = 1;
+        q.leftMargin = dp(14);
+        q.rightMargin = dp(14);
+        g.addView(d, q);
+    }
+
     private interface Toggle { void changed(boolean value); }
-    private void addToggle(LinearLayout box,String title,String desc,boolean checked,Toggle callback) {
-        LinearLayout r=row();LinearLayout txt=column();
-        txt.addView(label(title,14,white,true));TextView sub=label(desc,10,muted,false);LinearLayout.LayoutParams sp=lp(-2,-2);sp.topMargin=dp(3);txt.addView(sub,sp);
-        r.addView(txt,new LinearLayout.LayoutParams(0,-2,1));
-        Switch sw=new Switch(this);sw.setButtonTintList(null);sw.setChecked(checked);sw.setOnCheckedChangeListener((v,on)->callback.changed(on));r.addView(sw);
-        LinearLayout.LayoutParams p=lp(-1,-2);p.topMargin=dp(10);box.addView(r,p);
+
+    private void addToggle(LinearLayout box, String title, String desc, boolean checked, Toggle callback) {
+        LinearLayout r = row();
+        r.setPadding(dp(14), dp(13), dp(14), dp(13));
+        LinearLayout txt = column();
+        txt.addView(label(title, 15, white, true), lp(-2, -2));
+        LinearLayout.LayoutParams sp = lp(-2, -2); sp.topMargin = dp(3);
+        txt.addView(label(desc, 11, muted, false), sp);
+        r.addView(txt, new LinearLayout.LayoutParams(0, -2, 1));
+        Switch sw = new Switch(this);
+        sw.setButtonTintList(null);
+        styleSwitch(sw);
+        sw.setChecked(checked);
+        sw.setOnCheckedChangeListener((v, on) -> callback.changed(on));
+        r.addView(sw);
+        box.addView(r, lp(-1, -2));
     }
-    private void savePrefs(){prefs.edit().putBoolean("bright",brightAccent).putBoolean("compact",compact).apply();accent=brightAccent?Color.rgb(215,224,239):Color.rgb(174,198,229);updateNav();showSettings();}
+
+    private void addActionRow(LinearLayout box, String title, String desc, String trailing, View.OnClickListener click) {
+        LinearLayout r = row();
+        r.setPadding(dp(14), dp(14), dp(14), dp(14));
+        r.setBackground(pressedBg());
+        LinearLayout txt = column();
+        txt.addView(label(title, 15, white, true), lp(-2, -2));
+        LinearLayout.LayoutParams sp = lp(-2, -2); sp.topMargin = dp(3);
+        txt.addView(label(desc, 11, muted, false), sp);
+        r.addView(txt, new LinearLayout.LayoutParams(0, -2, 1));
+        r.addView(label(trailing, 20, accent, false));
+        r.setOnClickListener(click);
+        box.addView(r, lp(-1, -2));
+    }
+
+    private void addValueRow(LinearLayout box, String title, String desc, String value) {
+        LinearLayout r = row();
+        r.setPadding(dp(14), dp(14), dp(14), dp(14));
+        LinearLayout txt = column();
+        txt.addView(label(title, 15, white, true), lp(-2, -2));
+        LinearLayout.LayoutParams sp = lp(-2, -2); sp.topMargin = dp(3);
+        txt.addView(label(desc, 11, muted, false), sp);
+        r.addView(txt, new LinearLayout.LayoutParams(0, -2, 1));
+        r.addView(chip(value, accent, 26, 12));
+        box.addView(r, lp(-1, -2));
+    }
+
+    private void styleSwitch(Switch s) {
+        GradientDrawable on = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[]{ accent, mix(accent, Color.WHITE, .18f) });
+        on.setCornerRadius(dp(16));
+        on.setSize(dp(52), dp(32));
+        GradientDrawable off = new GradientDrawable();
+        off.setCornerRadius(dp(16));
+        off.setColor(alpha(white, 38));
+        off.setSize(dp(52), dp(32));
+        StateListDrawable track = new StateListDrawable();
+        track.addState(new int[]{ android.R.attr.state_checked }, on);
+        track.addState(new int[]{}, off);
+
+        GradientDrawable thOn = oval(Color.rgb(14, 20, 31));
+        thOn.setSize(dp(26), dp(26));
+        GradientDrawable thOff = oval(alpha(white, 235));
+        thOff.setSize(dp(26), dp(26));
+        StateListDrawable thumb = new StateListDrawable();
+        thumb.addState(new int[]{ android.R.attr.state_checked }, thOn);
+        thumb.addState(new int[]{}, thOff);
+
+        if (android.os.Build.VERSION.SDK_INT >= 23) {
+            s.setThumbTintList(null);
+            s.setTrackTintList(null);
+        }
+        s.setThumbDrawable(new InsetDrawable(thumb, dp(3)));
+        s.setTrackDrawable(track);
+    }
+
+    private String versionName() {
+        try {
+            String n = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            if (n != null && !n.isEmpty()) return n;
+        } catch (Exception ignored) {}
+        return "1.1";
+    }
+
+    private void savePrefs() {
+        prefs.edit().putBoolean("bright", brightAccent).putBoolean("compact", compact).apply();
+        accent = brightAccent ? Color.rgb(215, 224, 239) : Color.rgb(174, 198, 229);
+        updateNav();
+        // небольшая пауза, чтобы успела доиграть анимация переключателя
+        handler.postDelayed(() -> { if (page == 2) showSettings(false); }, 240);
+    }
+
+    // ═════════════════════════════════════════════════════════
+    //  О ПРИЛОЖЕНИИ
+    // ═════════════════════════════════════════════════════════
+
     private void showAbout() {
         startContent(true);
-        LinearLayout card=glass();card.setGravity(Gravity.CENTER_HORIZONTAL);card.setPadding(dp(22),dp(28),dp(22),dp(28));
-        TextView logo=label("8Б",54,accent,true);logo.setGravity(Gravity.CENTER);card.addView(logo);space(card,8);
-        card.addView(label("РАСПИСАНИЕ 8Б",11,muted,true));space(card,18);
-        card.addView(label("Расписание восьмого б",22,white,true));space(card,8);
-        TextView desc=label("Уроки и виджет на каждый день.",13,muted,false);desc.setGravity(Gravity.CENTER);card.addView(desc);
-        content.addView(card,lp(-1,-2));space(content,14);
-        TextView version=label("ВЕРСИЯ 1.1",10,muted,true);version.setGravity(Gravity.CENTER);content.addView(version);
+        LinearLayout list = screen();
+        list.setGravity(Gravity.CENTER_HORIZONTAL);
+
+        FrameLayout mono = new FrameLayout(this);
+        View glow = new View(this);
+        GradientDrawable gd = new GradientDrawable();
+        gd.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        gd.setGradientRadius(dp(110));
+        gd.setColors(new int[]{ alpha(accent, 70), alpha(accent, 0) });
+        glow.setBackground(gd);
+        mono.addView(glow, new FrameLayout.LayoutParams(-1, -1));
+        TextView logo = display("8Б", 40, accent);
+        logo.setGravity(Gravity.CENTER);
+        logo.setBackground(glassDrawable(52, surface));
+        logo.setElevation(dp(12));
+        mono.addView(logo, new FrameLayout.LayoutParams(dp(104), dp(104), Gravity.CENTER));
+        LinearLayout.LayoutParams mp = lp(220, 220);
+        mp.topMargin = dp(6);
+        list.addView(mono, mp);
+
+        TextView title = label("Расписание 8Б", 28, white, true);
+        title.setGravity(Gravity.CENTER);
+        list.addView(title, lp(-1, -2));
+
+        TextView ver = chip("ВЕРСИЯ " + versionName().toUpperCase(Locale.ROOT), accent, 26, 10);
+        LinearLayout.LayoutParams vp = lp(-2, -2); vp.topMargin = dp(14);
+        list.addView(ver, vp);
+
+        TextView desc = label("Уроки и виджет на каждый день.", 14, muted, false);
+        desc.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams dpm = lp(-1, -2); dpm.topMargin = dp(14);
+        list.addView(desc, dpm);
+
+        LinearLayout feats = glass();
+        String[] items = { "Расписание на каждый день", "Виджет на главном экране", "Синхронизация через облако" };
+        for (int i = 0; i < items.length; i++) {
+            LinearLayout fr = row();
+            View dotV = new View(this);
+            dotV.setBackground(oval(accent));
+            fr.addView(dotV, lp(6, 6));
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1);
+            tl.leftMargin = dp(14);
+            fr.addView(label(items[i], 14, white, false), tl);
+            LinearLayout.LayoutParams q = lp(-1, -2);
+            q.topMargin = dp(i == 0 ? 0 : 14);
+            feats.addView(fr, q);
+        }
+        put(list, feats, 26);
     }
+
+    // ═════════════════════════════════════════════════════════
+    //  ЛОГИКА (без изменений)
+    // ═════════════════════════════════════════════════════════
+
     private void syncScheduleFromCloud(){
         SupabaseClient.fetchSchedule("",new SupabaseClient.Callback<org.json.JSONArray>(){
             @Override public void onSuccess(org.json.JSONArray rows){
@@ -244,7 +1029,7 @@ public class MainActivity extends Activity {
                 for(int d=0;d<5;d++){subjects[d]=new java.util.ArrayList<>();starts[d]=new java.util.ArrayList<>();ends[d]=new java.util.ArrayList<>();}
                 for(int i=0;i<rows.length();i++)try{org.json.JSONObject r=rows.getJSONObject(i);int d=r.getInt("weekday")-1;if(d>=0&&d<5){while(subjects[d].size()<r.getInt("lesson_number")){subjects[d].add("");starts[d].add("08:00");ends[d].add("08:40");}int n=r.getInt("lesson_number")-1;subjects[d].set(n,r.getString("subject"));starts[d].set(n,r.optString("starts_at","08:00:00").substring(0,5));ends[d].set(n,r.optString("ends_at","08:40:00").substring(0,5));}}catch(Exception ignored){}
                 for(int d=0;d<5;d++){ScheduleData.DAYS[d]=subjects[d].toArray(new String[0]);ScheduleData.START_BY_DAY[d]=starts[d].toArray(new String[0]);ScheduleData.END_BY_DAY[d]=ends[d].toArray(new String[0]);}
-                if(page==0)showHome(false);else if(page==1)showWeek();
+                if(page==0)showHome(false);else if(page==1)showWeek(false);
             }
             @Override public void onError(String error){}
         });
