@@ -23,15 +23,11 @@ import java.util.Locale;
 public class AdminActivity extends Activity {
     private final int bg=Color.rgb(10,14,21), white=Color.rgb(241,245,252), muted=Color.rgb(164,176,194), accent=Color.rgb(174,198,229);
     private LinearLayout root, body;
-    private SharedPreferences prefs;
-    private String token="", userId="";
+    private String adminPin="";
     private boolean authorized=false;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        prefs=getSharedPreferences("cloud_admin",MODE_PRIVATE);
-        token=prefs.getString("access_token","");
-        userId=prefs.getString("user_id","");
         shell();
         askPin();
     }
@@ -53,44 +49,20 @@ public class AdminActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Вход в админ-панель").setMessage("Введи один из двух действующих PIN-кодов.")
             .setView(pin).setCancelable(false).setPositiveButton("Продолжить",(d,w)->{
                 String value=pin.getText().toString();
-                if(value.equals("0806")||value.equals("0204")) { if(!token.isEmpty()&&!userId.isEmpty()) verifyAdmin(); else askCredentials(); }
-                else {toast("Неверный PIN");finish();}
+                if(value.equals("0806")||value.equals("0204")) {
+                    adminPin=value;
+                    authorized=true;
+                    showDashboard();
+                } else {toast("Неверный PIN");finish();}
             }).setNegativeButton("Отмена",(d,w)->finish()).show();
-    }
-    private void askCredentials(){
-        LinearLayout form=col();form.setPadding(dp(8),dp(4),dp(8),0);
-        EditText email=new EditText(this);email.setSingleLine(true);email.setHint("Email администратора");email.setInputType(33);
-        EditText password=new EditText(this);password.setSingleLine(true);password.setHint("Пароль Supabase");password.setInputType(129);
-        form.addView(email);form.addView(password);
-        new AlertDialog.Builder(this).setTitle("Подтверждение администратора").setMessage("PIN открывает интерфейс, а права подтверждаются сервером.")
-            .setView(form).setCancelable(false).setPositiveButton("Войти",(d,w)->{
-                if(email.getText().toString().trim().isEmpty()||password.getText().length()==0){toast("Заполни email и пароль");finish();return;}
-                SupabaseClient.signIn(email.getText().toString().trim(),password.getText().toString(),new SupabaseClient.Callback<JSONObject>(){
-                    @Override public void onSuccess(JSONObject data){
-                        token=data.optString("access_token");JSONObject user=data.optJSONObject("user");userId=user==null?"":user.optString("id");
-                        if(token.isEmpty()||userId.isEmpty()){toast("Не удалось получить сессию");finish();return;}
-                        prefs.edit().putString("access_token",token).putString("user_id",userId).apply();verifyAdmin();
-                    }
-                    @Override public void onError(String error){toast("Ошибка входа: "+error);finish();}
-                });
-            }).setNegativeButton("Отмена",(d,w)->finish()).show();
-    }
-    private void verifyAdmin(){
-        SupabaseClient.isAdmin(token,userId,new SupabaseClient.Callback<Boolean>(){
-            @Override public void onSuccess(Boolean yes){
-                if(!yes){prefs.edit().clear().apply();toast("У аккаунта нет прав администратора");finish();return;}
-                authorized=true;showDashboard();
-            }
-            @Override public void onError(String error){toast("Не удалось проверить права: "+error);finish();}
-        });
     }
     private void showDashboard(){
         if(!authorized)return;body.removeAllViews();
-        TextView status=text("ДОСТУП ПОДТВЕРЖДЁН",11,accent,true);body.addView(status);
+        TextView status=text("ДОСТУП ПО PIN-КОДУ",11,accent,true);body.addView(status);
         addAction("Загрузить актуальное расписание","Обновить данные из облака",this::loadSchedule);
         addAction("История изменений","Последние 50 правок расписания",this::showHistory);
         addAction("Выйти из аккаунта","Завершить административную сессию",()->{
-            prefs.edit().clear().apply();token="";userId="";authorized=false;finish();
+            adminPin="";authorized=false;finish();
         });
         loadSchedule();
     }
@@ -101,7 +73,7 @@ public class AdminActivity extends Activity {
     }
     private void loadSchedule(){
         if(!authorized)return;
-        SupabaseClient.fetchSchedule(token,new SupabaseClient.Callback<JSONArray>(){
+        SupabaseClient.fetchAdminSchedule(adminPin,new SupabaseClient.Callback<JSONArray>(){
             @Override public void onSuccess(JSONArray rows){
                 for(int i=0;i<rows.length();i++)try{
                     JSONObject r=rows.getJSONObject(i);int day=r.getInt("weekday")-1;int n=r.getInt("lesson_number")-1;
@@ -143,7 +115,7 @@ public class AdminActivity extends Activity {
             .setPositiveButton("Сохранить",(d,w)->{
                 String s=subject.getText().toString().trim(),a=start.getText().toString().trim(),b=end.getText().toString().trim();
                 if(s.isEmpty()||!a.matches("\\d{2}:\\d{2}")||!b.matches("\\d{2}:\\d{2}")){toast("Проверь предмет и время");return;}
-                SupabaseClient.updateLesson(token,day,number,s,a,b,new SupabaseClient.Callback<JSONObject>(){
+                SupabaseClient.updateAdminLesson(adminPin,day,number,s,a,b,new SupabaseClient.Callback<JSONObject>(){
                     @Override public void onSuccess(JSONObject result){toast("Изменение сохранено");loadSchedule();}
                     @Override public void onError(String error){toast("Не удалось сохранить: "+error);}
                 });
@@ -151,7 +123,7 @@ public class AdminActivity extends Activity {
     }
     private void showHistory(){
         if(!authorized)return;
-        SupabaseClient.fetchHistory(token,new SupabaseClient.Callback<JSONArray>(){
+        SupabaseClient.fetchAdminHistory(adminPin,new SupabaseClient.Callback<JSONArray>(){
             @Override public void onSuccess(JSONArray rows){
                 StringBuilder out=new StringBuilder();
                 for(int i=0;i<rows.length();i++){JSONObject r=rows.optJSONObject(i);if(r==null)continue;
