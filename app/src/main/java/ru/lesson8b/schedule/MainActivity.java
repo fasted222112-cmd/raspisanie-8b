@@ -1672,5 +1672,9 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    @Override protected void onPause(){handler.removeCallbacks(ticker);super.onPause();}
+    @Override protected void onPause(){
+        handler.removeCallbacks(ticker);
+        handler.removeCallbacks(chatTicker);
+        super.onPause();
+    }
 }
