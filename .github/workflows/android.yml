@@ -94,7 +94,11 @@ jobs:
             VERSION="${GITHUB_REF_NAME#release/android-v}"
             TAG="v$VERSION"
           fi
-          gh release create "$TAG" app/build/outputs/apk/release/app-release.apk \
-            --target "$GITHUB_SHA" \
-            --title "Расписание 8Б Android $VERSION" \
-            --notes "Новая версия Android-приложения Расписание 8Б."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" app/build/outputs/apk/release/app-release.apk --clobber
+          else
+            gh release create "$TAG" app/build/outputs/apk/release/app-release.apk \
+              --target "$GITHUB_SHA" \
+              --title "Расписание 8Б Android $VERSION" \
+              --notes "Новая версия Android-приложения Расписание 8Б."
+          fi
