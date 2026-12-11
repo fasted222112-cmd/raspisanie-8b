@@ -45,24 +45,9 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         R.drawable.widget_background_6, R.drawable.widget_background_7, R.drawable.widget_background_8,
         R.drawable.widget_background_9
     };
-    private static final int[] CHIPS = {
-        R.drawable.widget_chip_0, R.drawable.widget_chip_1, R.drawable.widget_chip_2,
-        R.drawable.widget_chip_3, R.drawable.widget_chip_4, R.drawable.widget_chip_5,
-        R.drawable.widget_chip_6, R.drawable.widget_chip_7, R.drawable.widget_chip_8,
-        R.drawable.widget_chip_9
-    };
-    private static final int[] PILLS = {
-        R.drawable.widget_pill_0, R.drawable.widget_pill_1, R.drawable.widget_pill_2,
-        R.drawable.widget_pill_3, R.drawable.widget_pill_4, R.drawable.widget_pill_5,
-        R.drawable.widget_pill_6, R.drawable.widget_pill_7, R.drawable.widget_pill_8,
-        R.drawable.widget_pill_9
-    };
-    private static final int[] DOTS_NOW = {
-        R.drawable.widget_dot_now_0, R.drawable.widget_dot_now_1, R.drawable.widget_dot_now_2,
-        R.drawable.widget_dot_now_3, R.drawable.widget_dot_now_4, R.drawable.widget_dot_now_5,
-        R.drawable.widget_dot_now_6, R.drawable.widget_dot_now_7, R.drawable.widget_dot_now_8,
-        R.drawable.widget_dot_now_9
-    };
+    private static final int[] CHIPS = {R.drawable.widget_glass_pill,R.drawable.widget_glass_pill,R.drawable.widget_glass_pill,R.drawable.widget_glass_pill,R.drawable.widget_glass_pill,R.drawable.widget_glass_pill,R.drawable.widget_glass_pill,R.drawable.widget_glass_pill,R.drawable.widget_glass_pill,R.drawable.widget_glass_pill};
+    private static final int[] PILLS = {R.drawable.widget_glass_pill,R.drawable.widget_glass_pill,R.drawable.widget_glass_pill,R.drawable.widget_glass_pill,R.drawable.widget_glass_pill,R.drawable.widget_glass_pill,R.drawable.widget_glass_pill,R.drawable.widget_glass_pill,R.drawable.widget_glass_pill,R.drawable.widget_glass_pill};
+    private static final int[] DOTS_NOW = {R.drawable.widget_dot_now,R.drawable.widget_dot_now,R.drawable.widget_dot_now,R.drawable.widget_dot_now,R.drawable.widget_dot_now,R.drawable.widget_dot_now,R.drawable.widget_dot_now,R.drawable.widget_dot_now,R.drawable.widget_dot_now,R.drawable.widget_dot_now};
     private static final int[] ROW = {
         R.id.wrow_0, R.id.wrow_1, R.id.wrow_2, R.id.wrow_3, R.id.wrow_4, R.id.wrow_5, R.id.wrow_6
     };
