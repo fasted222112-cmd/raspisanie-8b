@@ -23,6 +23,12 @@ private struct ScheduleEntry: TimelineEntry {
 }
 
 private struct ScheduleProvider: TimelineProvider {
+    private var schoolCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 18_000)!
+        calendar.locale = Locale(identifier: "ru_RU")
+        return calendar
+    }
     private let projectURL = "https://ggmwrekogdyxryfmugkw.supabase.co"
     private let publishableKey = "sb_publishable_n-mWAIWgJVPJwdlVANlQgQ_cyG9F7lG"
 
@@ -62,7 +68,7 @@ private struct ScheduleProvider: TimelineProvider {
         makeEntry(at: .now, lessons: await fetchLessons())
     }
     private func makeEntry(at date: Date, lessons remoteLessons: [WidgetLesson]) -> ScheduleEntry {
-        let weekday = Calendar.current.component(.weekday, from: date)
+        let weekday = schoolCalendar.component(.weekday, from: date)
         let dayIndex = weekday == 1 ? 6 : weekday - 2
         let names = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница"]
         let fallback: [[String]] = [
@@ -83,7 +89,7 @@ private struct ScheduleProvider: TimelineProvider {
         } : remote
         func clock(_ value: String) -> Date {
             let parts = value.split(separator: ":").compactMap { Int($0) }
-            return Calendar.current.date(bySettingHour: parts.first ?? 0, minute: parts.last ?? 0, second: 0, of: date) ?? date
+            return schoolCalendar.date(bySettingHour: parts.first ?? 0, minute: parts.last ?? 0, second: 0, of: date) ?? date
         }
         for lesson in list {
             if date >= clock(lesson.start) && date < clock(lesson.end) {
@@ -101,37 +107,48 @@ private struct ScheduleProvider: TimelineProvider {
 private struct ScheduleWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: ScheduleEntry
+    private var isLarge: Bool { family == .systemLarge }
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Image(systemName: "calendar").font(.system(size: 10, weight: .bold))
+                Text("РАСПИСАНИЕ 8Б").font(.system(size: 9, weight: .heavy)).tracking(1.2)
+                Spacer(minLength: 2)
+                Text("UTC+5").font(.system(size: 9, weight: .bold, design: .rounded))
+                    .padding(.horizontal, 7).padding(.vertical, 4)
+                    .background(Color.mint.opacity(0.16), in: Capsule())
+            }.foregroundStyle(Color.mint)
             HStack {
-                Text("РАСПИСАНИЕ 8Б").font(.system(size: 9, weight: .heavy)).tracking(1.4).foregroundStyle(Color.mint)
+                Text(entry.dayName).font(.caption2.weight(.medium)).foregroundStyle(.secondary)
                 Spacer()
-                Text(entry.dayName).font(.caption2).foregroundStyle(.secondary)
-                Image(systemName: "sparkles").foregroundStyle(Color.mint)
-            }
-            if family == .systemLarge {
+                if !isLarge { Text(entry.status).font(.caption2.weight(.semibold)).foregroundStyle(Color.mint).lineLimit(1) }
+            }.padding(.top, 7)
+            if isLarge {
+                Text(entry.subject).font(.system(size: 23, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.75).padding(.top, 5)
+                Text(entry.countdown).font(.caption.weight(.semibold)).foregroundStyle(Color.mint).padding(.top, 2)
+                Rectangle().fill(.primary.opacity(0.10)).frame(height: 1).padding(.vertical, 10)
+                Text("ДАЛЬШЕ ПО РАСПИСАНИЮ").font(.system(size: 9, weight: .heavy)).tracking(1).foregroundStyle(.secondary).padding(.bottom, 7)
                 ForEach(entry.lessons) { lesson in
                     HStack(spacing: 8) {
-                        Text("\(lesson.lesson_number)").font(.caption2.monospacedDigit().bold()).foregroundStyle(Color.mint).frame(width: 16)
-                        Text(lesson.subject).font(.caption).lineLimit(1)
+                        Text(String(format: "%02d", lesson.lesson_number)).font(.caption2.monospacedDigit().bold()).foregroundStyle(Color.mint).frame(width: 20, alignment: .leading)
+                        Text(lesson.subject).font(.caption.weight(.medium)).lineLimit(1)
                         Spacer(minLength: 4)
                         Text(lesson.start).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
-                    }.padding(.vertical, 2)
+                    }.padding(.vertical, 3)
                 }
                 Spacer(minLength: 0)
-                Text(entry.status + " · " + entry.countdown).font(.caption2.weight(.semibold)).foregroundStyle(Color.mint)
             } else {
-                Text(entry.status).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                Text(entry.subject).font(.system(size: 20, weight: .bold, design: .rounded)).lineLimit(2).minimumScaleFactor(0.75)
-                Spacer(minLength: 0)
-                Text(entry.countdown).font(.caption2.weight(.medium)).foregroundStyle(Color.mint)
+                Text(entry.subject).font(.system(size: family == .systemSmall ? 19 : 23, weight: .bold, design: .rounded)).lineLimit(2).minimumScaleFactor(0.72).padding(.top, 8)
+                Spacer(minLength: 5)
+                HStack(spacing: 5) {
+                    Image(systemName: "clock").font(.caption2.weight(.bold))
+                    Text(entry.countdown).font(.caption.weight(.semibold))
+                    Spacer(minLength: 0)
+                }.foregroundStyle(Color.mint)
             }
-        }
-        .padding()
-        .containerBackground(.ultraThinMaterial, for: .widget)
+        }.padding(14).containerBackground(.ultraThinMaterial, for: .widget)
     }
 }
-
 @main
 struct ScheduleWidget: Widget {
     let kind = "ScheduleWidget"

@@ -12,6 +12,8 @@ import android.widget.RemoteViews;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 
 public class ScheduleWidgetProvider extends AppWidgetProvider {
     private static final int[] ACCENT_COLORS = {
@@ -105,8 +107,9 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         views.setTextColor(R.id.widget_subject, android.graphics.Color.WHITE);
         views.setTextColor(R.id.widget_remaining, 0xEEFFFFFF);
 
-        DayOfWeek day = LocalDate.now().getDayOfWeek();
-        LocalTime now = LocalTime.now();
+        ZoneId schoolZone = ZoneOffset.ofHours(5);
+        DayOfWeek day = LocalDate.now(schoolZone).getDayOfWeek();
+        LocalTime now = LocalTime.now(schoolZone);
         String[] subjects = ScheduleData.subjects(day);
         int current = -1;
         int next = -1;
@@ -136,7 +139,7 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
             remaining = "До завтра!";
         }
 
-        views.setTextViewText(R.id.widget_day, ScheduleData.dayName(day).toUpperCase(java.util.Locale.getDefault()));
+        views.setTextViewText(R.id.widget_day, ScheduleData.dayName(day).toUpperCase(java.util.Locale.forLanguageTag("ru-RU")) + "  ·  UTC+5");
         views.setTextViewText(R.id.widget_status, status.toUpperCase(java.util.Locale.getDefault()));
         views.setTextViewText(R.id.widget_subject, subject);
         views.setTextViewText(R.id.widget_remaining, remaining);
