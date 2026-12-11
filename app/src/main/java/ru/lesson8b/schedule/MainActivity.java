@@ -45,6 +45,8 @@ import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.util.Locale;
@@ -1660,6 +1662,17 @@ public class MainActivity extends Activity {
         });
     }
 
+    private String formatChatTime(String timestamp) {
+        if (timestamp == null || timestamp.isEmpty()) return "";
+        try {
+            return DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
+                    .withZone(ZoneId.systemDefault())
+                    .format(Instant.parse(timestamp));
+        } catch (Exception ignored) {
+            return timestamp.length() >= 16 ? timestamp.substring(11, 16) : timestamp;
+        }
+    }
+
     private void addChatMessage(org.json.JSONObject item) {
         LinearLayout messageRow = row(); messageRow.setGravity(Gravity.TOP);
         String avatar = item.optString("avatar_data", "");
@@ -1688,7 +1701,8 @@ public class MainActivity extends Activity {
         if(replyId>0){TextView rp=label("↪ "+item.optString("reply_preview","Ответ на сообщение"),10,muted,false);rp.setPadding(dp(8),dp(6),dp(8),dp(6));rp.setBackground(glassDrawable(9,alpha(accent,25)));LinearLayout.LayoutParams rpp=lp(-1,-2);rpp.topMargin=dp(6);bubble.addView(rp,rpp);}
         TextView body=label(item.optString("message",""),14,white,false);body.setMaxWidth(getResources().getDisplayMetrics().widthPixels-dp(115));body.setSingleLine(false);
         LinearLayout.LayoutParams bodyP=lp(-1,-2);bodyP.topMargin=dp(4);bubble.addView(body,bodyP);
-        String time=item.optString("created_at","");if(time.length()>=16)time=time.substring(11,16);
+        String time = formatChatTime(item.optString("created_at", ""));
+
         if(!item.isNull("edited_at")&&!item.optString("edited_at","").isEmpty())time+=" · изменено";
         TextView ts=label(time,9,muted,false);ts.setGravity(Gravity.RIGHT);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(3);bubble.addView(ts,tp);
 
